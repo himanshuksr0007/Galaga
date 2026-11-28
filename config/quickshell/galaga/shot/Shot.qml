@@ -46,8 +46,25 @@ Scope {
     property rect shotRect
     property bool shotRec: false
 
+    // the shell loads this surface lazily and unloads it once a whole cycle
+    // is over -- aim hidden, the flash/card animation done, the editor shut,
+    // and no capture process still in flight. checkDone defers the verdict
+    // past the current handler, so a card tap that opens the editor in the
+    // same breath is seen with the editor already busy
+    signal dismissed
+    property bool wasActive: false
+    function checkDone() { Qt.callLater(root.doCheck); }
+    function doCheck() {
+        if (wasActive && !aim.visible && !fired.visible && !fx.running && !editor.busy
+            && !freeze.running && !take.running && !read.running && !last.running) {
+            wasActive = false;
+            dismissed();
+        }
+    }
+
     function open() {
         if (aim.visible) return;
+        wasActive = true;
         if (mode >= modeList.length) mode = 0; // text/qr switched off since the last run
         const mon = Hyprland.focusedMonitor;
         scr = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
@@ -60,6 +77,7 @@ Scope {
     // edit the newest shot on disk, any time -- not only from the card in its two seconds
     function editLast() {
         if (aim.visible) return;
+        wasActive = true;
         last.exec(["sh", "-c", 'd="$(xdg-user-dir PICTURES)/shots"; ls -t "$d"/shot-*.png 2>/dev/null | head -1']);
     }
 
@@ -108,7 +126,7 @@ Scope {
         property string next
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text.trim()) return;
+                if (!text.trim()) { root.checkDone(); return; }
                 root.frozen = freeze.next; // only now: the file is fully written
                 root.mode = 0;
                 root.drag = Qt.rect(0, 0, 0, 0);
@@ -128,7 +146,7 @@ Scope {
         id: take
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text) return; // empty -- the shot failed, and failure stays silent
+                if (!text) { root.checkDone(); return; } // empty -- the shot failed, and failure stays silent
                 root.shot = text;
                 Sounds.play("shot");
                 fx.restart();
@@ -155,7 +173,7 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 const path = text.trim();
-                if (!path) return;
+                if (!path) { root.checkDone(); return; }
                 const mon = Hyprland.focusedMonitor;
                 root.scr = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
                 editor.open(path, root.scr);
@@ -163,7 +181,7 @@ Scope {
         }
     }
 
-    Editor { id: editor }
+    Editor { id: editor; onDismissed: root.checkDone() }
 
     // ============ crosshair ============
     PanelWindow {
@@ -177,6 +195,7 @@ Scope {
 
         screen: root.scr
         visible: t > 0
+        onVisibleChanged: root.checkDone()
         anchors { left: true; right: true; top: true; bottom: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -402,6 +421,7 @@ Scope {
         id: fired
         screen: root.scr
         visible: false
+        onVisibleChanged: root.checkDone()
         anchors { left: true; right: true; top: true; bottom: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -514,6 +534,7 @@ Scope {
         // the flash fades over 0.9 s, the card slides in from the right, hangs for a couple of seconds and leaves the same way
         SequentialAnimation {
             id: fx
+            onStopped: root.checkDone()
             PropertyAction { target: fired; property: "visible"; value: true }
             ParallelAnimation {
                 NumberAnimation { target: flash; property: "opacity"; from: 1; to: 0; duration: 900; easing.type: Easing.OutQuad }

@@ -16,6 +16,11 @@ Scope {
     readonly property var inks: [Theme.red, "#FFFFFF", "#000000", "#8C8C8C"]
     readonly property var sizes: [3, 6, 12] // thickness in logical pixels; in the snapshot -- x dpr
 
+    // the screenshot surface unloads once everything it opened has closed:
+    // busy while this window is up or animating, dismissed when it lands shut
+    signal dismissed
+    readonly property bool busy: win.shown || win.t > 0
+
     property string shot: ""
     property var scr: null
     property int tool: 0
@@ -61,6 +66,9 @@ Scope {
         property bool shown: false
         property real t: shown ? 1 : 0
         Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+        property bool wasShown: false
+        onShownChanged: if (shown) wasShown = true
+        onTChanged: if (t === 0 && wasShown) { wasShown = false; root.dismissed(); }
 
         screen: root.scr
         visible: t > 0

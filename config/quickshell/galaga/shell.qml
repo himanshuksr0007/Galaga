@@ -263,7 +263,12 @@ ShellRoot {
         function onClock24Changed() { if (!clockSyncWrite.running) clockSyncWrite.running = true; }
     }
     Timer { interval: 2000; running: true; onTriggered: if (!clockSyncWrite.running) clockSyncWrite.running = true }
-    Shot { id: shot }
+    // the screenshot surface (crosshair, card, editor) only exists while a
+    // capture cycle is running: it loads on the shortcut and unloads itself
+    // once everything it opened has closed and no capture is in flight
+    LazyLoader { id: shotL; Shot { onDismissed: shotL.active = false } }
+    function openShot() { shotL.active = true; shotL.item.open(); }
+    function editShot() { shotL.active = true; shotL.item.editLast(); }
     SnapPop {}
     SnapZone {}
     Vpn { id: vpn }
@@ -439,8 +444,8 @@ ShellRoot {
     Shortcut { name: "snapdown"; description: "snap window down"; onPressed: Snap.snapDir("down") }
     Shortcut { name: "snaplayouts"; description: "snap layouts"; onPressed: Snap.toggleLayouts() }
     Shortcut { name: "power"; description: "power menu"; onPressed: shell.togglePower() }
-    Shortcut { name: "shot"; description: "screenshot"; onPressed: shot.open() }
-    Shortcut { name: "editshot"; description: "edit the last screenshot"; onPressed: shot.editLast() }
+    Shortcut { name: "shot"; description: "screenshot"; onPressed: shell.openShot() }
+    Shortcut { name: "editshot"; description: "edit the last screenshot"; onPressed: shell.editShot() }
     Shortcut { name: "pact"; description: "vpn: clash verge"; onPressed: vpn.toggle() }
     Shortcut { name: "clip"; description: "clipboard"; onPressed: shell.clipOpen && clipL.item ? clipL.item.toggle() : (shell.clipOpen = true) }
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: shell.toggleCharms() }
