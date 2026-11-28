@@ -17,6 +17,10 @@
 #                                  and the greeter's and the session's output goes to log files
 #                                  instead of the console (--dry-run says what it would do)
 #   ./install.sh --no-quiet-boot   undo --quiet-boot -- the boot text comes back
+#   ./install.sh --plymouth        the Galaga Plymouth splash: the dot-matrix wordmark
+#                                  lights up top to bottom on boot (red dot travelling
+#                                  the four loader dots), in reverse on shutdown
+#   ./install.sh --no-plymouth     undo --plymouth -- the previous splash theme comes back
 set -euo pipefail
 
 DOTS="$(cd "$(dirname "$0")" && pwd)"
@@ -1531,6 +1535,97 @@ quiet_boot() { # $1 on|off -- the summary prints what changed and what was left
 }
 # ---- end quiet boot --------------------------------------------------------------
 
+# ---- plymouth theme ---------------------------------------------------------------
+# --plymouth / --no-plymouth: install the Galaga splash theme from
+# config/plymouth/galaga and make it the default, or restore the theme
+# that was the default before. Same manners as quiet boot: Plymouth is
+# never installed from here and /etc/mkinitcpio.conf is never edited --
+# if Plymouth or its mkinitcpio hook is missing, the theme is not
+# installed and the summary says exactly that (a theme Plymouth cannot
+# load from the initramfs would leave a black or text boot). Setting the
+# default with -R rebuilds the initramfs, which is Plymouth's own tool
+# doing it. The previous theme's name is recorded once in
+# /var/lib/galaga/plymouth-theme.prev (a re-run never overwrites it with
+# "galaga"), and --no-plymouth restores exactly that theme.
+# The PL_* paths are the real ones; fixture tests point them at a scratch tree.
+PL_THEMES_DIR=${PL_THEMES_DIR:-/usr/share/plymouth/themes}
+PL_STATE_DIR=${PL_STATE_DIR:-/var/lib/galaga}
+PL_MKINITCPIO=${PL_MKINITCPIO:-/etc/mkinitcpio.conf}
+PL_SET_THEME=${PL_SET_THEME:-plymouth-set-default-theme}
+PL_DID=() PL_SKIP=()
+
+plymouth_theme() { # $1 on|off
+    local mode=$1 src="$DOTS/config/plymouth/galaga" dest="$PL_THEMES_DIR/galaga"
+    local prev_file="$PL_STATE_DIR/plymouth-theme.prev" cur="" prev="" hooks="" x didword=changed
+    PL_DID=(); PL_SKIP=()
+    if [ "$mode" = on ]; then say "plymouth: the Galaga splash"
+    else say "plymouth off: the previous splash comes back"; fi
+
+    if ! command -v "$PL_SET_THEME" >/dev/null 2>&1; then
+        PL_SKIP+=("plymouth is not installed -- no splash theme was touched (install plymouth and add its mkinitcpio hook first, e.g. on CachyOS it is already there)")
+    elif [ "$mode" = on ]; then
+        if [ -f "$PL_MKINITCPIO" ]; then
+            hooks=$(sed -n 's/^[[:space:]]*HOOKS=(\(.*\))[[:space:]]*$/\1/p' "$PL_MKINITCPIO" | head -n 1)
+            case " $hooks " in
+                *" plymouth "*) ;;
+                *) PL_SKIP+=("plymouth is installed but not in the mkinitcpio HOOKS -- the theme was not installed; add the hook and rebuild the initramfs first") ;;
+            esac
+        fi
+        if [ ${#PL_SKIP[@]} -eq 0 ]; then
+            cur=$("$PL_SET_THEME" 2>/dev/null || true)
+            if [ "$cur" = galaga ] && [ -f "$dest/galaga.script" ]; then
+                PL_SKIP+=("theme: galaga is already the default splash")
+            else
+                if [ -n "$cur" ] && [ "$cur" != galaga ]; then
+                    if [ -f "$prev_file" ]; then
+                        PL_SKIP+=("previous theme: already recorded ($(cat "$prev_file")) -- kept, not overwritten")
+                    elif [ "$DRY" = 1 ]; then
+                        note "would record the current theme ($cur) in $prev_file"
+                        PL_DID+=("previous theme: $cur recorded in $prev_file")
+                    else
+                        sudo mkdir -p "$PL_STATE_DIR"
+                        printf '%s\n' "$cur" | sudo tee "$prev_file" >/dev/null
+                        PL_DID+=("previous theme: $cur recorded in $prev_file")
+                    fi
+                fi
+                run sudo mkdir -p "$dest"
+                run sudo cp -a "$src/." "$dest/"
+                PL_DID+=("theme files: $src -> $dest")
+                run sudo "$PL_SET_THEME" galaga -R
+                PL_DID+=("default splash: galaga (initramfs rebuilt by plymouth-set-default-theme)")
+            fi
+        fi
+    else # off
+        [ -f "$prev_file" ] && prev=$(cat "$prev_file")
+        cur=$("$PL_SET_THEME" 2>/dev/null || true)
+        if [ -z "$prev" ] || [ "$prev" = galaga ]; then
+            PL_SKIP+=("no previous theme recorded in $prev_file -- the splash was left exactly as it is (set one by hand: sudo $PL_SET_THEME <theme> -R)")
+        else
+            if [ "$cur" = galaga ] || [ "$DRY" = 1 ]; then
+                run sudo "$PL_SET_THEME" "$prev" -R
+                PL_DID+=("default splash: $prev restored (initramfs rebuilt)")
+            else
+                PL_SKIP+=("the default splash is $cur, not galaga -- it was left as it is")
+            fi
+            if [ "$cur" = galaga ] || [ "$DRY" = 1 ]; then
+                run sudo rm -rf "$dest"
+                PL_DID+=("theme files: $dest removed")
+                if [ "$DRY" = 1 ]; then note "would remove $prev_file"
+                else sudo rm -f "$prev_file"; fi
+            fi
+        fi
+    fi
+
+    [ "$DRY" = 1 ] && didword="would change"
+    for x in "${PL_DID[@]}"; do note "$didword: $x"; done
+    for x in "${PL_SKIP[@]}"; do note "left alone: $x"; done
+    if [ "$mode" = on ] && [ ${#PL_DID[@]} -gt 0 ]; then
+        say "takes effect from the next boot. preview without rebooting: sudo plymouthd --debug --tty=tty8 & sudo plymouth --show-splash (Ctrl-C, then sudo plymouth --quit)"
+        say "undo: ./install.sh --no-plymouth"
+    fi
+}
+# ---- end plymouth theme -----------------------------------------------------------
+
 
 [ "$EUID" -eq 0 ] && { echo "run as your user, sudo will ask by itself"; exit 1; }
 
@@ -1552,6 +1647,8 @@ case "${1:-}" in
         greeter ;;
     --quiet-boot) [ "${2:-}" = --dry-run ] && DRY=1; quiet_boot on ;;
     --no-quiet-boot) [ "${2:-}" = --dry-run ] && DRY=1; quiet_boot off ;;
+    --plymouth) [ "${2:-}" = --dry-run ] && DRY=1; plymouth_theme on ;;
+    --no-plymouth) [ "${2:-}" = --dry-run ] && DRY=1; plymouth_theme off ;;
     --dry-run) command -v pacman >/dev/null || { echo "I only install packages on Arch; on another distribution: $0 --links"; exit 1; }
         DRY=1; install_flow ;;
     --update) update ;;
@@ -1561,5 +1658,5 @@ case "${1:-}" in
     ""|--with) command -v pacman >/dev/null || { echo "I only install packages on Arch; on another distribution: $0 --links"; exit 1; }
         [ "${1:-}" = --with ] && WITH="${*:2}" # both comma- and space-separated
         install_flow ;;
-    *) echo "usage: $0 [--with telegram,spotify,clash,pywalfox,warp,overskride] [--browsers firefox,zen,chromium,brave,vivaldi] | --links | --greeter | --quiet-boot | --no-quiet-boot | --dry-run | --update | --fix-plasma | --uninstall]"; exit 1 ;;
+    *) echo "usage: $0 [--with telegram,spotify,clash,pywalfox,warp,overskride] [--browsers firefox,zen,chromium,brave,vivaldi] | --links | --greeter | --quiet-boot | --no-quiet-boot | --plymouth | --no-plymouth | --dry-run | --update | --fix-plasma | --uninstall]"; exit 1 ;;
 esac

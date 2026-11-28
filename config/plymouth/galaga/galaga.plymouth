@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Galaga
+Description=Dot-matrix GALAGA wordmark: lights up top to bottom on boot, the red dot travels the four loader dots; on shutdown it runs in reverse and fades to black.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/galaga
+ScriptFile=/usr/share/plymouth/themes/galaga/galaga.script
