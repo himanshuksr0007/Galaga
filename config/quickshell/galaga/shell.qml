@@ -54,7 +54,7 @@ ShellRoot {
     }
     Quick {
         id: quick
-        onPowerRequested: power.open()
+        onPowerRequested: shell.openPower()
         onSettingsRequested: shell.openSettings()
     }
     property PanelWindow activePowerBar
@@ -153,7 +153,22 @@ ShellRoot {
     // any other app. A close from outside (alt+f4, the close bind) reaches
     // the window's own closed signal and unloads it the same way, so no
     // half-open state can wedge the app shut for the rest of the session.
-    Power { id: power }
+    property bool powerOpen: false
+    LazyLoader { id: powerL; active: shell.powerOpen; Power {
+        Component.onCompleted: open()
+        onDismissed: shell.powerOpen = false
+    } }
+    function openPower() { if (powerL.item) powerL.item.open(); else shell.powerOpen = true; }
+    function togglePower() { if (shell.powerOpen && powerL.item) powerL.item.toggle(); else shell.powerOpen = true; }
+    // scripts/altf4.sh talks to this target: shown -- so the script can close
+    // the menu instead of the window under it; toggle -- the desktop branch,
+    // the same as Super+Esc. The handler lives here, not in Power, so it
+    // answers while the menu itself is unloaded (shown is simply false then)
+    IpcHandler {
+        target: "power"
+        function toggle(): string { shell.togglePower(); return shell.powerOpen && powerL.item && powerL.item.shown ? "open" : "shut"; }
+        function shown(): bool { return shell.powerOpen && powerL.item ? powerL.item.shown : false; }
+    }
     LazyLoader { id: settingsL; Settings {
         onWallRequested: shell.wallsOpen = true
         onVpnRequested: vpn.toggle()
@@ -190,7 +205,10 @@ ShellRoot {
     }
     Galaga {}
     Buds {}
-    Cal { id: cal }
+    property bool calOpen: false
+    LazyLoader { id: calL; active: shell.calOpen; Cal {
+        onDismissed: shell.calOpen = false
+    } }
     // clipboard, desktops overview and expose are viewers with no resident
     // job (cliphist is fed by the wl-paste watchers in hyprland's execs, the
     // overviews read Hyprland on open): like the wallpaper picker, they load
@@ -290,17 +308,18 @@ ShellRoot {
                 onBtClicked: origin => shell.toggleStatus(btMenu, screenBar, origin)
                 onWifiClicked: origin => shell.toggleStatus(wifiMenu, screenBar, origin)
                 onPowerCardClicked: anchor => shell.toggleBarPower(screenBar, anchor)
-                onPowerClicked: { shell.closeStatus(null, 0); shell.closeTray(); power.toggle(); }
+                onPowerClicked: { shell.closeStatus(null, 0); shell.closeTray(); shell.togglePower(); }
                 onClockClicked: origin => {
                     shell.closeStatus(null, 0);
                     shell.closeTray();
                     quick.close();
-                    if (!cal.open) {
-                        cal.screen = screenBar.screen;
-                        cal.triggerBar = screenBar;
-                        cal.popoverOrigin = origin;
+                    if (!shell.calOpen) {
+                        shell.calOpen = true;
+                        calL.item.screen = screenBar.screen;
+                        calL.item.triggerBar = screenBar;
+                        calL.item.popoverOrigin = origin;
                     }
-                    cal.toggle();
+                    calL.item.toggle();
                 }
             }
         }
@@ -419,7 +438,7 @@ ShellRoot {
     Shortcut { name: "snapup"; description: "snap window up"; onPressed: Snap.snapDir("up") }
     Shortcut { name: "snapdown"; description: "snap window down"; onPressed: Snap.snapDir("down") }
     Shortcut { name: "snaplayouts"; description: "snap layouts"; onPressed: Snap.toggleLayouts() }
-    Shortcut { name: "power"; description: "power menu"; onPressed: power.toggle() }
+    Shortcut { name: "power"; description: "power menu"; onPressed: shell.togglePower() }
     Shortcut { name: "shot"; description: "screenshot"; onPressed: shot.open() }
     Shortcut { name: "editshot"; description: "edit the last screenshot"; onPressed: shot.editLast() }
     Shortcut { name: "pact"; description: "vpn: clash verge"; onPressed: vpn.toggle() }

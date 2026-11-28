@@ -15,8 +15,15 @@ PanelWindow {
     property bool open: false
     function toggle() { open = !open; }
     function close() { open = false; }
+    // the shell loads this surface lazily and unloads it once it has fully
+    // closed: dismissed fires when the close motion lands at t 0. The focus
+    // timer itself is a service (services/Focus) -- it keeps running, and
+    // filling the bar's strip, with this surface unloaded
+    signal dismissed
+    property bool wasOpen: false
+    onTChanged: if (!open && t === 0 && wasOpen) { wasOpen = false; dismissed(); }
     property int shift: 0 // months from the current one
-    onOpenChanged: if (open) shift = 0
+    onOpenChanged: if (open) { shift = 0; wasOpen = true; }
 
     property PanelWindow triggerBar
     property alias popoverOrigin: entrance.origin
