@@ -40,6 +40,15 @@ Item {
     // Stacked runs taller, so the lines under the clock shift down with it
     readonly property int clockStyle: Theme.state.lockClock
     readonly property real clockShift: clockStyle === 1 ? 56 : 0
+    // the 12/24 setting (settings -> appearance) as an override: the greeter
+    // process runs as the greeter user, whose own Theme state is defaults, so
+    // greet.qml reads the picked user's one setting and passes it here. Null --
+    // follow Theme.state.clock24, which is what the session lock wants (its
+    // Theme IS the user's). There is no second setting anywhere.
+    property var clock24: null
+    readonly property bool effClock24: root.clock24 === null ? Theme.state.clock24 : root.clock24
+    // Theme.hh, on the effective setting above
+    function hh(d) { const h = d.getHours(); return root.effClock24 ? String(h).padStart(2, "0") : String(h % 12 || 12); }
     property bool switcher: false
     property var users: []
     property bool usersOpen: false
@@ -130,7 +139,7 @@ Item {
             y: 230
             opacity: root.ph(0, 0.5)
             transform: Translate { y: -40 * (1 - root.ph(0, 0.5)) }
-            Num { text: Theme.hh(clock.date); font.pixelSize: 400 }
+            Num { text: root.hh(clock.date); font.pixelSize: 400 }
             Num { text: ":"; font.pixelSize: 400; opacity: root.blink || !Theme.state.blink ? 1 : 0.2 }
             Num { text: Qt.formatTime(clock.date, "mm"); font.pixelSize: 400 }
         }
@@ -142,7 +151,7 @@ Item {
             spacing: -36
             opacity: root.ph(0, 0.5)
             transform: Translate { y: -40 * (1 - root.ph(0, 0.5)) }
-            Num { anchors.horizontalCenter: parent.horizontalCenter; text: Theme.hh(clock.date); font.pixelSize: 300 }
+            Num { anchors.horizontalCenter: parent.horizontalCenter; text: root.hh(clock.date); font.pixelSize: 300 }
             Num { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(clock.date, "mm"); font.pixelSize: 300 }
         }
         // analogue: sixty minute dots, twelve hour dots, two hands from the centre

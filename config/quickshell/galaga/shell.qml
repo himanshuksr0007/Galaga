@@ -213,6 +213,22 @@ ShellRoot {
         target: Theme.state
         function onFeatLiveTextChanged() { if (!Theme.state.featLiveText) shell.liveTextOpen = false; }
     }
+    // the greeter's clock follows this same 12/24 setting: the greeter runs as
+    // the greeter user and cannot read this state, so the value is mirrored to
+    // the synced copy install.sh --greeter made user-owned in /etc/greetd/faces
+    // (greet.qml reads it per picked user). No copy there -- the greeter was
+    // never installed or refreshed -- the write is skipped and nothing happens.
+    Process {
+        id: clockSyncWrite
+        command: ["sh", "-c",
+            "f=\"/etc/greetd/faces/$USER.clock24\"; [ -w \"$f\" ] && printf %s \"$1\" > \"$f\"",
+            "galaga-clock-sync", Theme.state.clock24 ? "24" : "12"]
+    }
+    Connections {
+        target: Theme.state
+        function onClock24Changed() { if (!clockSyncWrite.running) clockSyncWrite.running = true; }
+    }
+    Timer { interval: 2000; running: true; onTriggered: if (!clockSyncWrite.running) clockSyncWrite.running = true }
     Shot { id: shot }
     SnapPop {}
     SnapZone {}

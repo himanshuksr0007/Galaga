@@ -1059,21 +1059,46 @@ greeter() { # boot login: greetd + the lock's face as the greeter (./install.sh 
         break
     done
 
+    # the clock's 12/24 setting (settings -> appearance), synced per user like
+    # the face: the greeter process runs as the greeter user, whose own state
+    # is defaults, so without this its clock is always 24h. The file holds the
+    # user's current value and is owned by the user -- their session shell
+    # rewrites it the moment the setting flips (shell.qml's clock sync), so
+    # this copy is only the starting value. No state file -- no copy, and the
+    # greeter falls back to reading the state file itself, then to 24h.
+    local cu cuid chome cjson cval
+    while IFS=: read -r cu _ cuid _ _ chome _; do
+        { [ "$cuid" -ge 1000 ] && [ "$cuid" -lt 60000 ]; } 2>/dev/null || continue
+        cjson="$chome/.local/state/rice/galaga.json"
+        [ -f "$cjson" ] || continue
+        cval=24
+        grep -q '"clock24"[[:space:]]*:[[:space:]]*false' "$cjson" && cval=12
+        printf '%s' "$cval" | sudo tee "/etc/greetd/faces/$cu.clock24" >/dev/null
+        sudo chown "$cu" "/etc/greetd/faces/$cu.clock24"
+        sudo chmod 644 "/etc/greetd/faces/$cu.clock24"
+        echo "  /etc/greetd/faces/$cu.clock24 ($cval)"
+    done < <(getent passwd)
+
     # greetd's own files (config, the stripped compositor config, the launcher script):
     # a changed one that already exists goes to the backup first -- once, only on change
-    local f
+    local f toml_old=""
     for f in config.toml hyprland.lua galaga-greeter; do
         sudo cmp -s "$DOTS/config/greetd/$f" "/etc/greetd/$f" && continue
         if [ -e "/etc/greetd/$f" ]; then
             mkdir -p "$BACKUP/etc/greetd"
             sudo cp "/etc/greetd/$f" "$BACKUP/etc/greetd/$f"
             sudo chown "$USER" "$BACKUP/etc/greetd/$f"
+            [ "$f" = config.toml ] && toml_old=$BACKUP/etc/greetd/config.toml
             echo "  old /etc/greetd/$f -> $BACKUP/etc/greetd/$f"
         fi
         sudo mkdir -p /etc/greetd
         sudo cp "$DOTS/config/greetd/$f" "/etc/greetd/$f"
         echo "  /etc/greetd/$f"
     done
+    # if the config just replaced carried quiet boot's greeter wrap, put it
+    # back on the new one -- the wrap lives only in the installed file, and
+    # losing it brings the greeter's console text back (qb_greeter_rewrap)
+    [ -n "$toml_old" ] && qb_greeter_rewrap /etc/greetd/config.toml "$toml_old"
     sudo chmod 755 /etc/greetd/galaga-greeter
 
     # the swap -- only now, with greetd installed and configured. Which DM is on today:
@@ -1427,6 +1452,28 @@ qb_desktop_key() { # $1 a .desktop file, $2 a key -> its value in [Desktop Entry
     awk -v k="$2=" '/^\[/ { e = ($0 == "[Desktop Entry]") } e && index($0, k) == 1 { sub(k, ""); print; exit }' "$1"
 }
 
+qb_greeter_rewrap() { # $1 the greetd config just installed, $2 the config it
+    # replaced -- ./install.sh --greeter rewrites /etc/greetd/config.toml from
+    # the repo copy, which is plain, so the wrap layer 2 put on the installed
+    # file would silently vanish and the greeter's console text would come
+    # back with the next greeter refresh. If the replaced config carried the
+    # wrap, put it on the new one too. The log dir is recreated with it: a
+    # redirection whose directory is missing takes the greeter down.
+    local conf=$1 old=$2
+    [ -f "$old" ] || return 0
+    grep -qF "$QB_GREETER_LOGDIR/greeter.log" "$old" || return 0
+    grep -qF "$QB_GREETER_LOGDIR/greeter.log" "$conf" && return 0
+    if ! id -u "$QB_GREETER_USER" >/dev/null 2>&1; then
+        note "greeter launch: the old config carried the quiet-boot wrap, but there is no \"$QB_GREETER_USER\" user to own its log -- not re-applied"
+        return 0
+    fi
+    run sudo install -d -o "$QB_GREETER_USER" -g "$QB_GREETER_USER" -m 0755 "$QB_GREETER_LOGDIR"
+    local rc=0
+    qb_apply "$conf" greetd on || rc=$?
+    [ "$rc" = 0 ] && echo "  $conf: quiet-boot greeter wrap re-applied -- its output goes to the log, not the console"
+    return 0
+}
+
 qb_session_layer() { # $1 on|off -- layer 3: the user session. The block after
     # login ("Selected compositor ID...", "Created unit...", "Starting
     # wayland-session...") is the session command printing on the console. On:
@@ -1529,7 +1576,7 @@ quiet_boot() { # $1 on|off -- the summary prints what changed and what was left
     for x in "${QB_DID[@]}"; do note "$didword: $x"; done
     for x in "${QB_SKIP[@]}"; do note "left alone: $x"; done
     if [ "$mode" = on ]; then
-        note "one heads-up: ./install.sh --greeter rewrites /etc/greetd/config.toml from the repo copy -- re-run --quiet-boot after it"
+        note "./install.sh --greeter keeps the greeter wrap when it refreshes the greeter config"
         say "takes effect from the next boot. undo: ./install.sh --no-quiet-boot"
     else say "the boot text is back from the next boot"; fi
 }

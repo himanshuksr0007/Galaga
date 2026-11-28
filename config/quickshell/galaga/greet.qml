@@ -16,8 +16,44 @@ ShellRoot {
     // like lock.qml: no hot-reload -- a recreated window mid-auth would lose the greetd conversation
     settings.watchFiles: false
 
-    property var users: []      // [{ name, face }] -- human users in /etc/passwd order; face may be ""
+    property var users: []      // [{ name, face, home }] -- human users in /etc/passwd order; face may be ""
     property var sessionCmd: ["Hyprland"]
+
+    // the picked user's 12/24 setting (settings -> appearance -> "24 hours"):
+    // this process runs as the greeter user, so Theme.state here is defaults
+    // (clock24 on) and the face would always draw 24h. The one setting lives in
+    // the user's galaga.json; it reaches this screen two ways, first hit wins:
+    // the synced copy install.sh --greeter leaves in /etc/greetd/faces (the
+    // user's session shell keeps it current), else the user's state file read
+    // directly. Neither readable -- null, and the face uses its default.
+    property var syncClock24: null
+    property var stateClock24: null
+    readonly property var pickedClock24: shell.syncClock24 !== null ? shell.syncClock24 : shell.stateClock24
+
+    FileView {
+        id: clockSyncFile
+        path: gate.user ? "/etc/greetd/faces/" + gate.user + ".clock24" : ""
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { const t = text().trim(); shell.syncClock24 = t === "12" ? false : t === "24" ? true : null; }
+        onLoadFailed: shell.syncClock24 = null
+    }
+    FileView {
+        id: clockStateFile
+        path: gate.home ? gate.home + "/.local/state/rice/galaga.json" : ""
+        printErrors: false
+        onLoaded: {
+            try { const j = JSON.parse(text()); shell.stateClock24 = typeof j.clock24 === "boolean" ? j.clock24 : null; }
+            catch (e) { shell.stateClock24 = null; }
+        }
+        onLoadFailed: shell.stateClock24 = null
+    }
+    // a bubble pick swaps the user: both reads follow
+    Connections {
+        target: gate
+        function onUserChanged() { clockSyncFile.reload(); clockStateFile.reload(); }
+    }
 
     // human users (uid 1000..59999, a real shell), each with the first readable face:
     // /var/lib/AccountsService/icons/<user>, else ~/.face. LAST is the pre-selected user:
@@ -43,7 +79,7 @@ ShellRoot {
             "  for c in \"/etc/greetd/faces/$name\" \"/var/lib/AccountsService/icons/$name\" \"$home/.face\"; do\n" +
             "    if [ -r \"$c\" ]; then face=\"$c\"; break; fi\n" +
             "  done\n" +
-            "  printf 'USER\\t%s\\t%s\\n' \"$name\" \"$face\"\n" +
+            "  printf 'USER\\t%s\\t%s\\t%s\\n' \"$name\" \"$face\" \"$home\"\n" +
             "done"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -52,11 +88,11 @@ ShellRoot {
                 for (const line of text.split("\n")) {
                     const p = line.split("\t");
                     if (p[0] === "LAST") last = p[1] || "";
-                    else if (p[0] === "USER" && p[1]) list.push({ name: p[1], face: p[2] || "" });
+                    else if (p[0] === "USER" && p[1]) list.push({ name: p[1], face: p[2] || "", home: p[3] || "" });
                 }
                 shell.users = list;
                 const first = list.find(u => u.name === last) || list[0];
-                if (first && !gate.user) { gate.user = first.name; gate.face = first.face; }
+                if (first && !gate.user) { gate.user = first.name; gate.face = first.face; gate.home = first.home; }
             }
         }
     }
@@ -142,6 +178,7 @@ ShellRoot {
         property bool busy: false
         property string user: ""
         property string face: ""
+        property string home: ""
         property bool live: false // a greetd session exists (created, PAM conversation open)
 
         function submit() {
@@ -168,6 +205,7 @@ ShellRoot {
             user = name;
             const u = shell.users.find(x => x.name === name);
             face = u ? u.face : "";
+            home = u ? u.home : "";
         }
     }
 
@@ -222,6 +260,8 @@ ShellRoot {
             // the lock's own wallpaper, synced by install.sh --greeter; absent -- the face
             // falls back to the desktop wallpaper, as before
             lockWallUrl: "file:///etc/greetd/faces/lockwall"
+            // the picked user's one 12/24 setting, read above; null -- the face default
+            clock24: shell.pickedClock24
             users: shell.users.filter(u => u.name !== gate.user)
             onUserPicked: name => gate.pick(name)
         }
