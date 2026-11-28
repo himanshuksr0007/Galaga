@@ -227,6 +227,10 @@ PanelWindow {
         AnimatedImage {
             width: 44
             height: 26
+            // the gif is 379x226 shown at 44x26: decode at twice the shown
+            // size instead of full size -- same picture, a fraction of the
+            // per-frame decode and texture memory in the always-visible bar
+            sourceSize: Qt.size(88, 52)
             playing: !Theme.perfLite
             source: "runcat.gif"
             mipmap: true
