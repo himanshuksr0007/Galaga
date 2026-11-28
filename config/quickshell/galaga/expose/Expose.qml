@@ -20,10 +20,16 @@ PanelWindow {
     property int sel: 0
 
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // the shell loads this surface lazily and unloads it once it has fully
+    // closed: dismissed fires when the close animation lands at t 0
+    signal dismissed
+    property bool wasShown: false
+    onTChanged: if (t === 0 && wasShown) { wasShown = false; dismissed(); }
 
     function open() {
         Hyprland.refreshToplevels(); // fresh titles and geometry, like the deck and the overview
         shown = true; // the wins model only exists while shown (see below) -- flip first, then read it
+        wasShown = true;
         sel = Math.max(0, wins.findIndex(w => w.addr === activeAddr));
     }
     function close() { shown = false; }

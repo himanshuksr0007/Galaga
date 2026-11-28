@@ -91,6 +91,13 @@ PanelWindow {
     property bool shown: false
     property real t: shown ? 1 : 0
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // the shell loads this surface lazily and unloads it once it has fully
+    // closed: dismissed fires when the close animation lands at t 0. The
+    // history itself is safe: wl-paste watchers (hyprland execs) feed
+    // cliphist, and the pins live in their own folder on disk
+    signal dismissed
+    property bool wasShown: false
+    onTChanged: if (t === 0 && wasShown) { wasShown = false; dismissed(); }
 
     function open() {
         list.running = true;
@@ -98,6 +105,7 @@ PanelWindow {
         filter = 0;
         sel = 0;
         shown = true;
+        wasShown = true;
     }
     function close() { shown = false; }
     function toggle() { shown ? close() : open(); }

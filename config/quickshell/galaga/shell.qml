@@ -191,11 +191,27 @@ ShellRoot {
     Galaga {}
     Buds {}
     Cal { id: cal }
-    Clip { id: clip }
+    // clipboard, desktops overview and expose are viewers with no resident
+    // job (cliphist is fed by the wl-paste watchers in hyprland's execs, the
+    // overviews read Hyprland on open): like the wallpaper picker, they load
+    // on first open and unload once fully closed
+    property bool clipOpen: false
+    LazyLoader { id: clipL; active: shell.clipOpen; Clip {
+        Component.onCompleted: open()
+        onDismissed: shell.clipOpen = false
+    } }
     Deck { id: deck }
     DropDeck {}
-    Desktops { id: desktops }
-    Expose { id: expose }
+    property bool desktopsOpen: false
+    LazyLoader { id: desktopsL; active: shell.desktopsOpen; Desktops {
+        Component.onCompleted: open()
+        onDismissed: shell.desktopsOpen = false
+    } }
+    property bool exposeOpen: false
+    LazyLoader { id: exposeL; active: shell.exposeOpen; Expose {
+        Component.onCompleted: open()
+        onDismissed: shell.exposeOpen = false
+    } }
     Switcher { id: switcher }
     Genie {}
     property bool liveTextOpen: false
@@ -390,8 +406,8 @@ ShellRoot {
     }
     // Super+Space (altar in demonshot) -- deck, bottom dashboard: the launcher is already on tapping Super
     Shortcut { name: "altar"; description: "deck: bottom dashboard"; onPressed: deck.toggle() }
-    Shortcut { name: "desktops"; description: "desktops overview"; onPressed: desktops.toggle() }
-    Shortcut { name: "expose"; description: "exposé: windows on this desktop"; onPressed: { if (Theme.state.featExpose) expose.toggle(); } }
+    Shortcut { name: "desktops"; description: "desktops overview"; onPressed: shell.desktopsOpen && desktopsL.item ? desktopsL.item.toggle() : (shell.desktopsOpen = true) }
+    Shortcut { name: "expose"; description: "exposé: windows on this desktop"; onPressed: { if (Theme.state.featExpose) { if (shell.exposeOpen && exposeL.item) exposeL.item.toggle(); else shell.exposeOpen = true; } } }
     Shortcut { name: "switcher"; description: "window switcher"; onPressed: switcher.step(1) }
     Shortcut { name: "switcherback"; description: "window switcher, backwards"; onPressed: switcher.step(-1) }
     Shortcut { name: "quick"; description: "quick settings"; onPressed: { shell.toggleQuick(shell.focusedScreen()); } }
@@ -407,7 +423,7 @@ ShellRoot {
     Shortcut { name: "shot"; description: "screenshot"; onPressed: shot.open() }
     Shortcut { name: "editshot"; description: "edit the last screenshot"; onPressed: shot.editLast() }
     Shortcut { name: "pact"; description: "vpn: clash verge"; onPressed: vpn.toggle() }
-    Shortcut { name: "clip"; description: "clipboard"; onPressed: clip.toggle() }
+    Shortcut { name: "clip"; description: "clipboard"; onPressed: shell.clipOpen && clipL.item ? clipL.item.toggle() : (shell.clipOpen = true) }
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: shell.toggleCharms() }
     Shortcut { name: "wall"; description: "wallpapers"; onPressed: shell.wallsOpen && wallsL.item ? wallsL.item.toggle() : (shell.wallsOpen = true) }
     Shortcut { name: "game"; description: "game mode"; onPressed: Rules.store.game = !Rules.store.game }
