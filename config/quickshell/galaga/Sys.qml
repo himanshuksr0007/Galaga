@@ -97,11 +97,14 @@ Singleton {
     function setPanelBri(v) { panelBriExternal ? Backlight.setDdc(v) : Backlight.set(v); }
     Binding { target: Backlight; property: "steps"; value: Theme.state.briSteps }
 
-    // ---- recording and airplane mode: hypr keybinds toggle them too, hence polling. Night light -- shared with demonshot, in its rules.json
-    // the two halves poll apart: the recorder check is one pgrep on the shell's check cadence
-    // (Theme.sysPollMs) -- no shell, no pipeline; the rfkill state only changes when someone
-    // toggles it (our own toggleAir sets it at once), so it rides a slow beat of its own and
-    // Quick asks for a fresh read when it opens (pollAir)
+    // ---- recording and airplane mode: hypr keybinds toggle them too, hence watching. Night light -- shared with demonshot, in its rules.json
+    // the two halves are watched apart: the recorder check is one pgrep on the shell's check
+    // cadence (Theme.sysPollMs) -- no shell, no pipeline, and recordings can start outside
+    // the shell, so there is nothing to listen to instead. rfkill can speak for itself:
+    // one quiet `rfkill event` listener replaces the old 15 s poll -- an outside toggle
+    // (a fn key, another tool) shows at once and nothing spawns while nothing changes.
+    // The listener dying falls back to a knock once a minute, and Quick still asks for a
+    // fresh read when it opens (pollAir)
     property bool rec: false
     readonly property bool night: Rules.store.night
     property bool air: false
@@ -116,7 +119,15 @@ Singleton {
         command: ["sh", "-c", "rfkill -rno SOFT | grep -qv '^blocked' || echo air"]
         stdout: StdioCollector { onStreamFinished: root.air = text.includes("air") }
     }
-    Timer { running: true; repeat: true; interval: 15000; triggeredOnStart: true; onTriggered: airPoll.running = true }
+    Process {
+        id: airWatch
+        running: true
+        command: ["rfkill", "event"]
+        stdout: SplitParser { onRead: () => root.pollAir() }
+        onExited: airRetry.start()
+    }
+    Timer { id: airRetry; interval: 60000; onTriggered: { root.pollAir(); airWatch.running = true; } }
+    Component.onCompleted: root.pollAir()
     function pollAir() { if (!airPoll.running) airPoll.running = true; }
 
     function sh(c) { Quickshell.execDetached(["sh", "-c", c]); }
