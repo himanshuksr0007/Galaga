@@ -62,6 +62,11 @@ PanelWindow {
     property bool shown: false
     property real t: shown ? 1 : 0
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // the shell loads this surface lazily and unloads it once it has fully
+    // closed: dismissed fires when the close animation lands at t 0
+    signal dismissed
+    property bool wasShown: false
+    onTChanged: if (t === 0 && wasShown) { wasShown = false; dismissed(); }
     Binding { target: Sys; property: "wallOpen"; value: root.visible }
 
     // several screens -- the wallpaper goes to all (the shared one; the screens' own are dropped) or only to
@@ -84,6 +89,7 @@ PanelWindow {
             scan.running = true;
         }
         shown = true;
+        wasShown = true;
         stage.forceActiveFocus();
     }
     function close() { shown = false; }

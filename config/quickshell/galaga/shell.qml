@@ -155,7 +155,7 @@ ShellRoot {
     // half-open state can wedge the app shut for the rest of the session.
     Power { id: power }
     LazyLoader { id: settingsL; Settings {
-        onWallRequested: walls.open()
+        onWallRequested: shell.wallsOpen = true
         onVpnRequested: vpn.toggle()
         onCloseRequested: Qt.callLater(() => { if (settingsL.item && !settingsL.item.visible) settingsL.active = false; })
         onClosed: Qt.callLater(() => settingsL.active = false)
@@ -239,7 +239,15 @@ ShellRoot {
     readonly property bool autoBtAgent: BtAgent.on // starts services/BtAgent: the pairing agent bluez needs to complete any bond
     // starts services/Sounds (its players preload) and keeps it quiet while a game is fullscreen
     Binding { target: Sounds; property: "gameQuiet"; value: Game.playing }
-    Walls { id: walls }
+    // the wallpaper picker is heavy (a folder scan, a thumbnail grid) and used
+    // rarely: it loads on first open and unloads once fully closed, like the
+    // settings app and the colour meter. Sys.wallOpen falls back to false
+    // while it is unloaded -- the Binding inside Walls only exists with it
+    property bool wallsOpen: false
+    LazyLoader { id: wallsL; active: shell.wallsOpen; Walls {
+        Component.onCompleted: open()
+        onDismissed: shell.wallsOpen = false
+    } }
 
     Variants {
         model: Quickshell.screens
@@ -401,7 +409,7 @@ ShellRoot {
     Shortcut { name: "pact"; description: "vpn: clash verge"; onPressed: vpn.toggle() }
     Shortcut { name: "clip"; description: "clipboard"; onPressed: clip.toggle() }
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: shell.toggleCharms() }
-    Shortcut { name: "wall"; description: "wallpapers"; onPressed: walls.toggle() }
+    Shortcut { name: "wall"; description: "wallpapers"; onPressed: shell.wallsOpen && wallsL.item ? wallsL.item.toggle() : (shell.wallsOpen = true) }
     Shortcut { name: "game"; description: "game mode"; onPressed: Rules.store.game = !Rules.store.game }
 
     component Shortcut: GlobalShortcut { appid: "shell" }
