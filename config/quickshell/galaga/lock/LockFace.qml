@@ -284,7 +284,6 @@ Item {
             Column {
                 visible: root.session
                 spacing: 10
-                Lb { text: "power"; color: Theme.grey }
                 Row {
                     spacing: 10
                     Repeater {
