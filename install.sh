@@ -526,7 +526,12 @@ services() {
     [[ " ${WITH//,/ } " == *" warp "* ]] && run sudo systemctl enable --now warp-svc
     warp_quiet # unconditionally: gated on warp-taskbar existing, not on this run's picks
     run systemctl --user enable pipewire-pulse.socket wireplumber ydotool
-    run sudo usermod -aG input,video "$USER" # ydotool (uinput), brightnessctl
+    run sudo usermod -aG video "$USER" # brightnessctl
+    # ydotool writes to /dev/uinput: access for whoever sits at the machine (uaccess, as steam-devices
+    # does), not the input group -- that group reads /dev/input/event*, so every user process would see
+    # every keystroke, passwords too. Applies from the next reboot
+    printf '%s\n' 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' \
+        | run sudo tee /etc/udev/rules.d/70-galaga-uinput.rules >/dev/null
     run xdg-user-dirs-update
 }
 
