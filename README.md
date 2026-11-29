@@ -302,6 +302,17 @@ wallpapers are CC0 — generated for the rice with ImageMagick.
 
 <div align="center"><img src="assets/divider-dots.svg" width="720" alt=""></div>
 
+### Optional showcase renders
+
+If your checkout includes the showcase project, install its locked dependencies
+with `npm ci`. Keep the source clips in `public/footage/` and run `npm run render`
+with FFmpeg installed. The renderer regenerates its cache and manifest and writes
+the default video to `exports/HyprlandShowcase.mp4`. These generated files are
+ignored. Source clips and alternate exports are ordinary workspace files.
+
+The terminal CAVA directory includes optional shaders and themes for custom
+presets. The installer links the whole directory into the user's CAVA config.
+
 <h2 align="center">License</h2>
 
 [GPL-3.0](LICENSE). Fonts are under the [OFL](config/fonts/OFL.txt), cava shaders keep their MIT headers.
