@@ -284,7 +284,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**Nebelung-cloud**](https://github.com/Nebelung-cloud/glyph-rice): the clipboard-typing,
   calculator-copy, lock PAM-message, wallpaper-decode and ydotool uaccess fixes ported
   from upstream in November 2026, and a second batch: the Quick list ceiling, per-model
-  Buds support with the product renders.
+  Buds support with the product renders, and the captive-portal pattern — reworked here
+  for the Cloudflare WARP client.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--uninstall`, `--fix-plasma`), drive automount, and the game-mode
@@ -293,6 +294,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
   tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section
   hides, the quick settings outputs list.
+- [**rawnullbyte**](https://github.com/rawnullbyte): the DDC backlight section and
+  its serialized writes, ported through AMM021's repo.
 - [**SenulMapa**](https://github.com/SenulMapa/glyph-rice): the lock length-hiding idea, the
   portrait scale fix, the monitor/input guards.
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.

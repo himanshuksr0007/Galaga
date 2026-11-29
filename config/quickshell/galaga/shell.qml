@@ -276,6 +276,7 @@ ShellRoot {
     readonly property bool autoGame: Game.on // starts services/Game: a fullscreen game turns on game mode and dnd
     readonly property bool autoPower: PowerAuto.on // starts services/PowerAuto: battery saver on battery, by itself (settings -> battery)
     readonly property bool autoBtAgent: BtAgent.on // starts services/BtAgent: the pairing agent bluez needs to complete any bond
+    readonly property bool autoWarp: Warp.on // starts services/Warp: captive-portal handling for the Cloudflare WARP client
     // starts services/Sounds (its players preload) and keeps it quiet while a game is fullscreen
     Binding { target: Sounds; property: "gameQuiet"; value: Game.playing }
     // the wallpaper picker is heavy (a folder scan, a thumbnail grid) and used
