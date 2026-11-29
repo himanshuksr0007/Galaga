@@ -109,7 +109,8 @@ PanelWindow {
 
     // copies for the screen. Fresh ones are checked by one bash without a process per file; missing or older than the original -- magick, three at
     // once (an 8k png eats hundreds of MB). Done -- a line to stdout. We write to a temp file and move it: an interrupted magick
-    // will not leave a broken copy newer than the original
+    // will not leave a broken copy newer than the original. The decode format comes from the file extension, not the
+    // content: a "png" that is really PostScript or SVG fails here instead of reaching Ghostscript
     Process {
         id: scan
         command: ["bash", "-c", `shopt -s nullglob nocaseglob; mkdir -p "$2"; todo=()
@@ -117,7 +118,7 @@ for f in "$1"/*.{jpg,jpeg,png,webp}; do
     if [ "$2/\${f##*/}.jpg" -nt "$f" ]; then printf '%s\\n' "$f"; else todo+=("$f"); fi
 done
 [ \${#todo[@]} -eq 0 ] || printf '%s\\0' "\${todo[@]}" | xargs -0 -P 3 -I{} sh -c 'b=$(basename "$1")
-magick "$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv "$2/.$b.jpg" "$2/$b.jpg" && printf "%s\\n" "$1"' _ {} "$2" "$3"`,
+magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv "$2/.$b.jpg" "$2/$b.jpg" && printf "%s\\n" "$1"' _ {} "$2" "$3"`,
             "bash", root.dir, Theme.wallCache, root.res]
         stdout: SplitParser {
             onRead: f => {
