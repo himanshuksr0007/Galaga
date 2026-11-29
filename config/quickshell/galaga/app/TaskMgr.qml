@@ -32,10 +32,7 @@ FloatingWindow {
         startup: ["STARTUP", "what launches at login"]
     })
 
-    // while the window is up, SysStats samples in detail (its sampler
-    // otherwise waits for a home screen or the deck): the performance
-    // page reads it live, home or no home
-    Binding { target: Sys; property: "taskMgrOpen"; value: win.visible }
+    readonly property bool performanceOpen: visible && page === "performance"
 
     function open(p) {
         if (p && heads[p]) page = p;
@@ -193,7 +190,7 @@ FloatingWindow {
                 Item {
                     anchors { left: parent.left; right: parent.right; top: ptitle.bottom; topMargin: 52; bottom: parent.bottom }
                     TmProcesses { anchors.fill: parent; active: win.visible && win.page === "processes" }
-                    TmPerf { anchors.fill: parent; active: win.visible && win.page === "performance" }
+                    TmPerf { anchors.fill: parent; active: win.performanceOpen }
                     TmStartup { anchors.fill: parent; active: win.visible && win.page === "startup" }
                 }
             }

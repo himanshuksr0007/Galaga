@@ -288,7 +288,15 @@ ShellRoot {
         onDismissed: shell.wallsOpen = false
     } }
 
+    readonly property bool taskPerformanceOpen: taskmgrL.item?.performanceOpen ?? false
+    Binding { target: SysStats; property: "detailed"; value: shell.taskPerformanceOpen || deck.performanceOpen || deck.networkOpen || Array.from(screenSurfaces.instances).some(surface => surface.homeStatsWanted) }
+    Binding { target: SysStats; property: "frequencyWanted"; value: shell.taskPerformanceOpen || deck.performanceOpen }
+    Binding { target: SysStats; property: "processesWanted"; value: deck.performanceOpen }
+    Binding { target: SysStats; property: "uptimeWanted"; value: shell.taskPerformanceOpen }
+    Binding { target: SysStats; property: "cat"; value: !Theme.perfLite && Theme.state.bar.includes("cat") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
+
     Variants {
+        id: screenSurfaces
         model: Quickshell.screens
         Scope {
             id: s
@@ -296,7 +304,8 @@ ShellRoot {
             Back { screen: s.modelData }
             // bar and home can be taken off a screen (settings -> displays); the wallpaper stays. Here, not in the
             // window: visible from its own screen is a loop (the window is recreated, screen changes)
-            Home { screen: s.modelData; visible: Theme.scr(s.modelData.name, "home") }
+            readonly property bool homeStatsWanted: screenHome.statsWanted
+            Home { id: screenHome; screen: s.modelData; visible: Theme.scr(s.modelData.name, "home") }
             Hot { screen: s.modelData; onTriggered: { if (!quick.open) quick.screen = s.modelData; quick.peek(); } }
             Bar {
                 id: screenBar

@@ -35,7 +35,7 @@ PanelWindow {
 
     function open() {
         sel = 2;
-        SysStats.sample(); // fresh uptime
+        SysStats.refreshUptime();
         shown = true;
         wasShown = true;
     }

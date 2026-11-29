@@ -8,7 +8,7 @@ import qs.services
 // performance: the task manager's live system page -- windows' performance
 // tab in nothing clothes. Everything live is read from services/SysStats
 // (itself /proc and sysfs); the page only demands sampling while it is on
-// screen (the perf binding, the deck's way) and keeps the last 60
+// screen (via the task manager and shell) and keeps the last 60
 // one-second samples per metric for the history graph. Specs (machine,
 // processor, gpu, os, kernel, hostname) are fetched once, on first
 // activation, the about page's way -- a row whose source failed stays
@@ -29,10 +29,6 @@ Item {
     property var specs: ({})
     property bool specsDone: false
     property var hist: ({ cpu: [], mem: [], gpu: [], rx: [], tx: [] })
-
-    // sampling on demand only: SysStats' perf leg (frequency, processes)
-    // runs while this page is the one on screen
-    Binding { target: SysStats; property: "perf"; value: pg.active }
 
     readonly property var devices: [
         { id: "cpu", name: "cpu", icon: "\u{F061A}" },
