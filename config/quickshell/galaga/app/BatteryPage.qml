@@ -212,9 +212,9 @@ Item {
                         wrapMode: Text.WordWrap
                         topPadding: 10
                         px: 10.5
-                        text: Theme.state.perf === 0 ? "full · stats every 2 s · recording/airplane check every 3 s · monitor read-back every 5 s · visualisers and ambient motion as set"
-                            : Theme.state.perf === 1 ? "trim · stats every 4 s · check every 6 s · read-back every 10 s · the orb breathes at half rate"
-                            : "lite · stats every 8 s · check every 12 s · read-back every 20 s · visualisers off, the cat and the spinning covers stand still, the orb frozen"
+                        text: Theme.state.perf === 0 ? "full · stats every 2 s · recording check every 3 s · visualisers and ambient motion as set"
+                            : Theme.state.perf === 1 ? "trim · stats every 4 s · recording check every 6 s · the orb breathes at half rate"
+                            : "lite · stats every 8 s · recording check every 12 s · visualisers off, the cat and the spinning covers stand still, the orb frozen"
                     }
                 }
             }

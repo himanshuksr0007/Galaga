@@ -192,8 +192,10 @@ does not render and the behaviour does not run.
   refresh rate, animations, blur and shadows off. Ultra can also take over by itself
   on battery (Prefs → POWER, off by default). install.sh won't enable the daemon over
   tuned or tlp — it prints what switching takes.
-- **Shell performance** — Prefs → POWER: how hard the shell itself samples stats,
-  state and DDC (full / trim / lite — lite also stands the visualisers down).
+- **Shell performance** — Prefs → POWER sets how often the shell samples system
+  stats (2 / 4 / 8 s) and checks for recording (3 / 6 / 12 s). Lite stands the
+  visualisers down. Airplane mode follows rfkill events. External brightness
+  refreshes when Quick opens and has a one-minute backstop on DDC monitors.
 - **Power from the lock** — sleep, reboot, power off on the lock face, as chips with
   their keys (F10 / F11 / F12); the destructive two arm on the first press.
 - **Sounds** — the shell's own quiet voice, synthesized (no samples): panel pops,
