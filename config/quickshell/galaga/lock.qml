@@ -18,11 +18,12 @@ ShellRoot {
         id: gate
         property string buffer: ""
         property bool fail: false
-        property string msg: "" // the greeter fills this from pam; the lock's PamContext reports only a result
+        property string msg: "" // what pam says besides the prompt: faillock's "account locked, N minutes left", else empty
         property bool leaving: false // password accepted: the surface finishes the exit, then unlockT releases the lock
         readonly property bool busy: pam.active
         function submit() {
             if (!buffer || pam.active || leaving) return;
+            msg = "";
             pam.start();
         }
     }
@@ -32,6 +33,7 @@ ShellRoot {
         config: "lock"
         configDirectory: Quickshell.shellPath("pam")
         onResponseRequiredChanged: if (responseRequired) respond(gate.buffer)
+        onPamMessage: if (!responseRequired) gate.msg = (gate.msg + " " + message).trim()
         onCompleted: res => {
             gate.buffer = "";
             if (res === PamResult.Success) {
