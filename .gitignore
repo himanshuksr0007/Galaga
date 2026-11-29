@@ -1,3 +1,2 @@
-# personal: your own hypr keybinds and earbud photos (buds/<device>.png, render from nothing.tech)
+# personal: your own hypr keybinds
 config/hypr/user.lua
-config/quickshell/galaga/buds/*.png
