@@ -211,6 +211,8 @@ hl.bind("SUPER + V", hl.dsp.global("shell:clip"))
 hl.bind("SUPER + Period", hl.dsp.global("shell:charms"))
 hl.bind(
     "CTRL + SHIFT + ALT + V",
-    hl.dsp.exec_cmd('sleep 0.5s && ydotool type -d 1 "$(cliphist list | head -1 | cliphist decode)"')
+    -- the text goes through stdin, not as an argument: as an argument, text starting with "--file=..." would be
+    -- taken for a ydotool option and type the file instead, and a newline in it would be typed as Enter
+    hl.dsp.exec_cmd('sleep 0.5s && printf %s "$(cliphist list | head -1 | cliphist decode)" | ydotool type -d 1 -f -')
     -- no locked: on the lock screen it would type the last copied thing into the password field for anyone at the laptop
 )
