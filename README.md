@@ -270,6 +270,8 @@ What my fork changes on top of upstream:
 
 - launcher: tap `Super` opens it again on Hyprland 0.57, where binds on the modifier key itself stopped firing —
   the release is detected by polling the key state instead of `bindr` (`hypr/hyprland/keybinds.lua`)
+- drag-snap follows compositor events with `hyprdrag`. Its sampling fallback requests
+  clients, focus, and cursor position in a single compositor batch per tick.
 - gestures: workspace swipe horizontal, 4 fingers; 3 fingers for the special workspace
 - keys: `Super` `Q` closes a window, `Super` `T` opens the terminal
 

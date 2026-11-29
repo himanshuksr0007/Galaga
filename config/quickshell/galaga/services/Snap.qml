@@ -871,7 +871,7 @@ Singleton {
                     // place, but the stop event fires the instant the button
                     // lifts -- with the zone from the last mid-drag tick, a
                     // quick flick to an edge lets go before the preview caught
-                    // up and the snap is missed. dFetched() lands it below.
+                    // up and the snap is missed. dragFetched() lands it below.
                     root.pendingLand = true;
                     root.dragFetch();
                 }
@@ -979,65 +979,34 @@ Singleton {
 
     // ---- drag snapping: drag a window to an edge or corner, let go ----
 
-    // the drag cycle's own small fetch: clients, the active window, the
-    // cursor. (The main fetch's monitors give the work areas; if they are
-    // not in yet, dragTick starts that fetch and skips the tick.)
+    // One compositor request per sample. hyprctl separates batch replies
+    // with a blank line. JSON string values keep newlines escaped.
     property var dsnapC: null
     property var dsnapA: null
     property var dsnapPos: null
-    property bool dFetching: false
-    property bool haveDC: false
-    property bool haveDA: false
-    property bool haveDP: false
 
     Process {
-        id: dc
-        command: ["hyprctl", "clients", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.dsnapC = JSON.parse(text); } catch (e) { root.dsnapC = null; }
-                root.haveDC = true;
-                root.dFetched();
-            }
-        }
-    }
-    Process {
-        id: da
-        command: ["hyprctl", "activewindow", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.dsnapA = JSON.parse(text); } catch (e) { root.dsnapA = null; }
-                root.haveDA = true;
-                root.dFetched();
-            }
-        }
-    }
-    Process {
-        id: dpos
-        command: ["hyprctl", "cursorpos"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = text.trim().split(",");
-                const x = parseInt(p[0]), y = parseInt(p[1]);
-                root.dsnapPos = isNaN(x) || isNaN(y) ? null : { x: x, y: y };
-                root.haveDP = true;
-                root.dFetched();
-            }
-        }
+        id: dragSnapshot
+        command: ["hyprctl", "--batch", "j/clients;j/activewindow;cursorpos"]
+        stdout: StdioCollector { onStreamFinished: root.dragFetched(text) }
     }
     function dragFetch() {
-        if (dFetching) return;
-        dFetching = true;
-        haveDC = false;
-        haveDA = false;
-        haveDP = false;
-        dc.running = true;
-        da.running = true;
-        dpos.running = true;
+        if (!dragSnapshot.running) dragSnapshot.running = true;
     }
-    function dFetched() {
-        if (!haveDC || !haveDA || !haveDP) return;
-        dFetching = false;
+    function dragFetched(text) {
+        dsnapC = dsnapA = dsnapPos = null;
+        const parts = text.trim().split(/\r?\n(?:[ \t]*\r?\n)+/);
+        if (parts.length === 3) {
+            try {
+                const clients = JSON.parse(parts[0]), active = JSON.parse(parts[1]);
+                const pos = parts[2].match(/^(-?\d+),\s*(-?\d+)$/);
+                if (Array.isArray(clients) && active && pos) {
+                    dsnapC = clients;
+                    dsnapA = active;
+                    dsnapPos = { x: Number(pos[1]), y: Number(pos[2]) };
+                }
+            } catch (err) { }
+        }
         const wasT = root.dragT; // the tick below may abort it; the landing still needs it
         dragTick();
         if (root.pendingLand) {
@@ -1073,7 +1042,7 @@ Singleton {
     // tracked. dragZone / dragRect: the preview snap/SnapZone.qml draws.
     property var dragPrev: null // { addr, x, y, w, h, floating, cx, cy }
     property var dragT: null    // { addr, offX, offY, lastX, lastY, lastW, lastH, still, pre }
-    property bool pendingLand: false // a move drag stopped: land on the final sample (dFetched)
+    property bool pendingLand: false // a move drag stopped: land on the final sample (dragFetched)
     // event mode (DragWatch alive): evDrag while a move drag is on, evSeed
     // until its first sample has been taken, evBase that first sample --
     // the window before the drag touched it, kept apart from dragPrev:
