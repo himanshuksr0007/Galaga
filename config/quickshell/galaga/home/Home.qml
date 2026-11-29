@@ -44,6 +44,8 @@ PanelWindow {
     Timer { running: root.home && Theme.state.blink; interval: 500; repeat: true; onTriggered: root.dim = !root.dim }
 
     readonly property var player: Media.player
+    readonly property bool positionWanted: home && (player?.lengthSupported ?? false)
+        && player.length > 0 && bento.model.some(widget => widget.id === "player")
     readonly property var buds: Bluetooth.devices.values.find(d => d.connected && d.batteryAvailable) ?? null
     property var hist: [] // cpu over a minute: 34 matrix columns
     Connections {
