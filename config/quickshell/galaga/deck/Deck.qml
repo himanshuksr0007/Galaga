@@ -23,6 +23,7 @@ Scope {
     readonly property bool showing: on !== null && Quickshell.screens.includes(on)
     readonly property bool performanceOpen: showing && ids.includes("perf")
     readonly property bool networkOpen: showing && ids.includes("net")
+    readonly property bool positionWanted: showing && ids.includes("media")
 
     // opening re-syncs the window model, or a window parked before the deck first
     // opened can take minutes to show in the minimised section: Quickshell's

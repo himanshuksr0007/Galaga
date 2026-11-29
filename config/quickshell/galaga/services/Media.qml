@@ -18,22 +18,25 @@ Singleton {
     readonly property var players: Mpris.players.values
     readonly property MprisPlayer player: players.find(p => p.isPlaying) ?? players.find(p => p.trackTitle) ?? players[0] ?? null
     readonly property bool playing: player?.isPlaying ?? false
-    property real position: 0
+    property bool positionWanted: false
+    readonly property real position: positionWanted && player?.positionSupported ? player.position : 0
 
     function time(s) {
         s = Math.max(0, Math.floor(s || 0));
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
-    // the mpris position has to be polled
+    // Quickshell reports nonlinear position changes itself. While a progress
+    // display is visible, also refresh the binding as the track advances.
     Timer {
-        running: root.playing
+        running: root.positionWanted && root.playing && (root.player?.positionSupported ?? false)
         interval: 500
         repeat: true
-        onTriggered: root.position = root.player?.position ?? 0
+        onTriggered: root.player?.positionChanged()
     }
 
-    // new track -- position at once, don't wait for the poll
-    readonly property string track: player ? `${player.trackArtist}\n${player.trackTitle}` : ""
-    onTrackChanged: position = player?.position ?? 0
+    Connections {
+        target: root.positionWanted ? root.player : null
+        function onPostTrackChanged() { root.player?.positionChanged(); }
+    }
 }
