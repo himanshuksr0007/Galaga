@@ -274,8 +274,8 @@ What my fork changes on top of upstream:
 From the forks — a batch of this fork's work was first built in other forks of the rice and
 ported here change by change; every ported commit names its author in a `Co-authored-by:` trailer:
 
-- [**Nebelung-cloud**](https://github.com/Nebelung-cloud/glyph-rice): the clipboard-typing
-  fix ported from upstream in November 2026.
+- [**Nebelung-cloud**](https://github.com/Nebelung-cloud/glyph-rice): the clipboard-typing,
+  calculator-copy fixes ported from upstream in November 2026.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--uninstall`, `--fix-plasma`), drive automount, and the game-mode
