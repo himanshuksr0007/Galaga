@@ -151,11 +151,11 @@ PanelWindow {
         }
         const cv = convert(q);
         if (cv) {
-            smart = { kind: "conv", text: cv, sub: "conversion", act: () => Quickshell.execDetached(["wl-copy", cv.slice(cv.indexOf(" = ") + 3)]) };
+            smart = { kind: "conv", text: cv, sub: "conversion", act: () => Quickshell.execDetached(["wl-copy", "--", cv.slice(cv.indexOf(" = ") + 3)]) };
             return;
         }
         if (/^[0-9\s+\-*/().%^]+$/.test(q) && /[0-9]/.test(q) && /[+\-*/%^]/.test(q)) {
-            smart = { kind: "maths", text: q, sub: "maths", act: () => { if (root.smartOut) Quickshell.execDetached(["wl-copy", root.smartOut]); } };
+            smart = { kind: "maths", text: q, sub: "maths", act: () => { if (root.smartOut) Quickshell.execDetached(["wl-copy", "--", root.smartOut]); } };
             smartCalc.exec(["qalc", "-t", q]); // exec cancels the previous run, like calc mode
         }
     }
@@ -238,7 +238,7 @@ PanelWindow {
             return;
         }
         if (mode === 3) {
-            if (calcOut) Quickshell.execDetached(["wl-copy", calcOut]);
+            if (calcOut) Quickshell.execDetached(["wl-copy", "--", calcOut]);
             return close();
         }
         const it = cur;
