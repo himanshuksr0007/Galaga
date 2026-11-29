@@ -135,7 +135,17 @@ PanelWindow {
                         }
                     }
 
-                    Picker { width: parent.width; kind: root.pick; onTouched: root.pin() }
+                    Picker {
+                        id: picker
+                        width: parent.width
+                        kind: root.pick
+                        onTouched: root.pin()
+                        // ceiling: the screen minus the rest of the panel (the notifications
+                        // below squeeze to nothing first) -- a long list of networks scrolls
+                        // inside the picker instead of pushing the header off the top
+                        max: stage.height - 28 - 44 - 16
+                            - col.children.filter(c => c.visible && c !== picker).reduce((s, c) => s + c.height + col.spacing, 0)
+                    }
 
                     // Nothing / CMF earbuds (Sys.ear): name and charge, below them ANC -- cells like power modes
                     Column {
