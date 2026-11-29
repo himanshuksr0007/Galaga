@@ -5,12 +5,14 @@ import Quickshell.Io
 import QtQuick
 import qs
 
-// system from /proc and sysfs on the shell's stats cadence (Theme.statsMs) while the altar is open (detailed); perf -- Performance tab: also processes and frequency
+// system from /proc and sysfs on Theme.statsMs, with demand aggregated in shell.qml
 Singleton {
     id: root
 
     property bool detailed: false
-    property bool perf: false
+    property bool frequencyWanted: false
+    property bool processesWanted: false
+    property bool uptimeWanted: false
     property bool cat: false   // the RunCat is in the bar tray: it needs cpu on the same 2 s step, without detailed
 
     property real cpu: 0          // 0…1
@@ -127,23 +129,29 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
         }
     }
 
-    // disks change slowly -- once per open
-    onDetailedChanged: if (detailed) df.running = true
-    // start: first cpu slice, so the first open does not diff from zero
-    Component.onCompleted: sample()
+    onDetailedChanged: {
+        if (!detailed) {
+            prev = { cpu: prev.cpu }; // the next detailed sample primes the per-core counters again
+            return;
+        }
+        if (!df.running) df.running = true;
+        Qt.callLater(root.sample); // also refresh if RunCat already has the timer running
+    }
+    Component.onCompleted: sampleCpu() // prime the first CPU delta
 
     Timer {
         interval: Theme.statsMs
         running: root.detailed || root.cat
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.sample()
+        onTriggered: Qt.callLater(root.sample)
     }
 
-    function sample() {
-        // cpu: total line and per core
+    function sampleCpu() {
         const next = {}, cores = [];
-        for (const l of root.read(stat).split("\n")) {
+        const text = root.read(stat);
+        const lines = detailed ? text.split("\n") : [text.split("\n", 1)[0]];
+        for (const l of lines) {
             if (!l.startsWith("cpu")) break;
             const p = l.trim().split(/\s+/), f = p.slice(1).map(Number);
             const idle = f[3] + f[4], total = f.reduce((a, b) => a + b, 0);
@@ -153,7 +161,13 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
             if (p[0] === "cpu") root.cpu = u; else cores.push(u);
         }
         root.prev = next;
-        root.cores = cores;
+        if (detailed) root.cores = cores;
+    }
+
+    function sample() {
+        if (!root.detailed && !root.cat) return;
+        sampleCpu();
+        if (!root.detailed) return;
 
         const kv = {};
         for (const l of root.read(meminfo).split("\n")) {
@@ -166,8 +180,7 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
         root.swapUsed = kv.SwapTotal - kv.SwapFree;
         root.cache = kv.Cached;
 
-        root.uptime = parseFloat(root.read(up));
-        if (!root.detailed) return;
+        if (root.uptimeWanted) Qt.callLater(root.sampleUptime);
 
         root.load = root.read(loadavg).split(" ").slice(0, 3).join(" ");
         root.cpuTemp = root.num(cpuTempF) / 1000;
@@ -199,15 +212,25 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
             root.prevNet = [[f[0], f[8]], now];
         }
 
-        if (root.perf) top();
+        if (root.frequencyWanted) Qt.callLater(root.sampleFrequency);
+        if (root.processesWanted) Qt.callLater(root.sampleProcesses);
     }
 
-    // frequency and processes -- Performance only; opened the tab -- immediately, do not wait for a tick
-    onPerfChanged: if (perf) top()
-    function top() {
+    onFrequencyWantedChanged: if (frequencyWanted) Qt.callLater(root.sampleFrequency)
+    onProcessesWantedChanged: if (processesWanted) Qt.callLater(root.sampleProcesses)
+    onUptimeWantedChanged: if (uptimeWanted) Qt.callLater(root.sampleUptime)
+
+    function sampleUptime() { if (root.uptimeWanted) refreshUptime(); }
+    function refreshUptime() { root.uptime = root.num(up); }
+
+    function sampleFrequency() {
+        if (!root.frequencyWanted) return;
         const mhz = root.read(cpuinfo).match(/cpu MHz\s*:\s*[\d.]+/g) ?? [];
         root.cpuFreq = mhz.reduce((a, l) => a + parseFloat(l.split(":")[1]), 0) / Math.max(1, mhz.length) / 1000;
-        ps.running = true;
+    }
+
+    function sampleProcesses() {
+        if (root.processesWanted && !ps.running) ps.running = true;
     }
 
     function rate(b) {

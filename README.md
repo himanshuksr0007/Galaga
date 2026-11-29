@@ -196,6 +196,8 @@ does not render and the behaviour does not run.
   stats (2 / 4 / 8 s) and checks for recording (3 / 6 / 12 s). Lite stands the
   visualisers down. Airplane mode follows rfkill events. External brightness
   refreshes when Quick opens and has a one-minute backstop on DDC monitors.
+  RunCat alone samples aggregate CPU. The Deck performance section and Task
+  Manager performance page request detailed data while open.
 - **Power from the lock** — sleep, reboot, power off on the lock face, as chips with
   their keys (F10 / F11 / F12); the destructive two arm on the first press.
 - **Sounds** — the shell's own quiet voice, synthesized (no samples): panel pops,

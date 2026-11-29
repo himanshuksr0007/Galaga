@@ -23,12 +23,10 @@ PanelWindow {
     // second screen -- the first one's home stays alive
     function idle(s) { return (Hyprland.monitorFor(s)?.activeWorkspace?.toplevels.values.length ?? 0) === 0; }
     readonly property bool home: visible && idle(screen)
-    // the values are shared by all homes (of the screens where home is on and visible): otherwise the
-    // Bindings of neighbouring homes would overwrite each other. Not in a delegate: a destroyed Binding
-    // does not give the value back -- remove a widget and cava would run forever.
-    // ponytail: cava counts if it is in the set, even one that did not fit the 3x3
+    readonly property bool statsWanted: home && bento.model.some(widget =>
+        ["cpu", "ram", "gpu", "disk", "system"].includes(widget.id))
+    // cava counts if it is in the set, even one that did not fit the 3x3
     readonly property var homes: Quickshell.screens.filter(s => Theme.scr(s.name, "home") && idle(s))
-    Binding { target: SysStats; property: "detailed"; value: root.homes.length > 0 || Sys.deckOpen || Sys.taskMgrOpen }
     // cava is shared (the galaga edges register as "edges"): register by name (per screen), unregister on
     // the way out -- a Binding here used to own Cava.active outright
     readonly property string cavaKey: "home:" + (root.screen?.name ?? "?")

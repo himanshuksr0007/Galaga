@@ -20,9 +20,9 @@ Scope {
     readonly property var ids: { const l = Theme.state.deck.filter(id => Theme.decks.includes(id)); if (!l.includes("min")) l.push("min"); return l; }
     readonly property int h: 232 // section height in layout pixels
 
-    // open -- detailed polling (detailed is set by Home via deckOpen) and processes with frequency
-    Binding { target: Sys; property: "deckOpen"; value: root.on !== null }
-    Binding { target: SysStats; property: "perf"; value: root.on !== null }
+    readonly property bool showing: on !== null && Quickshell.screens.includes(on)
+    readonly property bool performanceOpen: showing && ids.includes("perf")
+    readonly property bool networkOpen: showing && ids.includes("net")
 
     // opening re-syncs the window model, or a window parked before the deck first
     // opened can take minutes to show in the minimised section: Quickshell's
@@ -47,7 +47,7 @@ Scope {
     // network history -- matrix columns, [rx, tx]. Own tick on the same cadence SysStats writes rx/tx
     // (Theme.statsMs): 20 columns span 40 s at full, longer when the shell performance level stretches it
     property var net: []
-    Timer { running: root.on !== null; interval: Theme.statsMs; repeat: true; onTriggered: root.net = root.net.concat([[SysStats.rx, SysStats.tx]]).slice(-20) }
+    Timer { running: root.networkOpen; interval: Theme.statsMs; repeat: true; onTriggered: root.net = root.net.concat([[SysStats.rx, SysStats.tx]]).slice(-20) }
 
     Variants {
         model: Quickshell.screens
