@@ -356,8 +356,8 @@ PanelWindow {
                     sourceComponent: root.cur ? ({ text: textPv, code: codePv, link: linkPv, color: colorPv, image: imagePv, file: filePv })[root.cur.type] : emptyPv
                 }
 
-                // the two ways out: copy (you paste it yourself) and paste (the keys are
-                // sent to the app underneath -- see root.paste)
+                // the ways out: copy (you paste it yourself), paste (the keys are sent to
+                // the app underneath -- see root.paste) and pin (root.hold, as ^p does)
                 Row {
                     id: acts
                     visible: !!root.cur
@@ -381,7 +381,21 @@ PanelWindow {
                         TapHandler { onTapped: root.fire() }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                     }
-                    Lb { anchors.verticalCenter: parent.verticalCenter; width: 190; elide: Text.ElideRight; text: "paste sends the keys to the app underneath"; px: 10; color: Theme.mute }
+                    Rectangle {
+                        width: pinRow.implicitWidth + 36
+                        height: 40
+                        radius: 20
+                        color: root.cur && root.pinned(root.cur) ? Theme.fg : Theme.s3
+                        Row {
+                            id: pinRow
+                            anchors.centerIn: parent
+                            spacing: 7
+                            Icon { anchors.verticalCenter: parent.verticalCenter; text: "\u{F0403}"; font.pixelSize: 13; color: root.cur && root.pinned(root.cur) ? Theme.ink : Theme.fg }
+                            Lb { anchors.verticalCenter: parent.verticalCenter; text: root.cur && root.pinned(root.cur) ? "unpin" : "pin"; px: 12; color: root.cur && root.pinned(root.cur) ? Theme.ink : Theme.fg }
+                        }
+                        TapHandler { onTapped: root.hold() }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    }
                 }
             }
 
