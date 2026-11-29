@@ -71,7 +71,7 @@ Singleton {
     // ---- an external monitor over DDC (ddcutil), after AMM021's rice_nothing: buses come in pairs
     // "I2C bus -> DRM_connector", external -- a connector without eDP. logind's udev rule gives the active
     // user rw on /dev/i2c-*, no sudo needed. There are no change events -- we keep our own value, check
-    // getvcp on the shell's DDC cadence (Theme.ddcMs), and on a panel drag set it through one process ----
+    // getvcp when Quick opens and on a one-minute backstop; panel drags queue writes through one process ----
     property string ddcBus: ""      // /dev/i2c-N, empty -- no external monitor with DDC
     property real ddc: 0.5          // last known 0...1
     property bool ddcOk: false

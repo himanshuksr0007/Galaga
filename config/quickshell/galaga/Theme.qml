@@ -180,8 +180,7 @@ Singleton {
     readonly property bool perfLite: st.perf === 2
     // polling cadences, ms: full as shipped, trim half rate, lite quarter rate
     readonly property int statsMs: [2000, 4000, 8000][st.perf] ?? 2000   // SysStats sampling (home, deck, the cat's cpu)
-    readonly property int sysPollMs: [3000, 6000, 12000][st.perf] ?? 3000 // Sys: the recording / airplane-mode check (a process spawn)
-    readonly property int ddcMs: [5000, 10000, 20000][st.perf] ?? 5000   // Backlight: the external monitor's DDC read-back (a ~300 ms ddcutil call)
+    readonly property int sysPollMs: [3000, 6000, 12000][st.perf] ?? 3000 // Sys: recorder detection (one process spawn)
 
     // wallpapers are drawn from a copy sized for the screen (the picker makes it, magick): the original can be a 40 MB png and would take seconds to load.
     // ponytail: no copy (cache wiped, path typed by hand) -- empty, grid and orb, until the picker is opened
