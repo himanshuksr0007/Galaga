@@ -146,13 +146,25 @@ Singleton {
 
     // ---- Nothing / CMF earbuds: ANC and charge via ./ear (their RFCOMM protocol). We ask when quick settings opens.
     // ponytail: we recognize by name, like Gadgetbridge; not Nothing -- ear will not reply, ear stays null ----
-    readonly property var buds: Bluetooth.devices.values.find(d => d.connected && /^(nothing|cmf|ear)\b/i.test(d.name)) ?? null
-    property var ear: null // {mode, l, r, case?}
+    readonly property var buds: Bluetooth.devices.values.find(d => d.connected && /^(nothing|cmf|ear)\b|^(buds|neckband) pro$/i.test(d.name)) ?? null
+    property var ear: null // {mode?, l, r, case?} or {mode?, bat} for headphones and the neckband
+    // the batteries the reply actually carried, in display order
+    readonly property var earBat: ["bat", "l", "r", "case"].filter(k => ear?.[k] !== undefined)
     onBudsChanged: ear = null
     // right after connecting the channel is not ready yet -- ask every 2 s until they reply. ponytail: a non-Nothing with a similar
     // name will keep being polled while connected
     Timer { interval: 2000; repeat: true; running: !!root.buds && !root.ear; onTriggered: root.earRun([]) }
-    readonly property var ancModes: [[5, "off"], [7, "transp"], [3, "low"], [2, "mid"], [1, "high"], [4, "auto"]]
+    // modes per model, as in BudsLink's device configs; a model not listed gets the full set -- the other Ear,
+    // CMF and Headphone models all have it. No ANC at all (Ear (open)) -- the empty set, and the row hides
+    readonly property var ancModes: {
+        const n = buds?.deviceName || buds?.name || "";
+        if (/ear \(open\)$/i.test(n)) return [];
+        if (/ear \(stick\)$/i.test(n)) return [[1, "off"], [4, "on"]];
+        if (/^cmf buds( 2a| neo)?$/i.test(n)) return [[5, "off"], [7, "transp"], [4, "on"]];
+        if (/ear \(1\)$/i.test(n)) return [[5, "off"], [7, "transp"], [3, "low"], [1, "high"]];
+        if (/buds pro$/i.test(n)) return [[5, "off"], [7, "transp"], [3, "low"], [2, "mid"], [1, "high"]];
+        return [[5, "off"], [7, "transp"], [3, "low"], [2, "mid"], [1, "high"], [4, "auto"]];
+    }
     property var earNext: null
     function earRun(a) {
         if (!buds) return;
@@ -163,8 +175,9 @@ Singleton {
     function setAnc(m) { ear = Object.assign({}, ear, { mode: m }); earRun(["mode", m]); }
     Process {
         id: earP
-        stdout: StdioCollector { onStreamFinished: { try { root.ear = JSON.parse(text); } catch (e) { root.ear = null; } } }
-        onExited: if (root.earNext) { command = root.earNext; root.earNext = null; running = true; }
+        // a reply for the previous device is not applied to the one now connected
+        stdout: StdioCollector { onStreamFinished: { if (earP.command[1] !== root.buds?.address) return; try { root.ear = JSON.parse(text); } catch (e) { root.ear = null; } } }
+        onExited: if (root.earNext) { const n = root.earNext; root.earNext = null; if (n[1] === root.buds?.address) { command = n; running = true; } }
     }
 
     // ---- Bluetooth does not reconnect devices itself when the adapter comes back

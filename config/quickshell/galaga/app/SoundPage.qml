@@ -199,7 +199,7 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: 30
                                 Repeater {
-                                    model: pg.devIsBuds && Sys.ear ? ["l", "r", "case"].filter(k => Sys.ear[k] !== undefined) : []
+                                    model: pg.devIsBuds && Sys.ear ? Sys.earBat : []
                                     Column {
                                         id: ring
                                         required property string modelData
@@ -223,7 +223,7 @@ Item {
 
                         // noise control -- nothing / cmf only, the buds' own modes (Sys.ear)
                         Column {
-                            visible: pg.devIsBuds && !!Sys.ear
+                            visible: pg.devIsBuds && !!Sys.ear && Sys.ancModes.length > 0
                             width: parent.width
                             spacing: 8
                             Lb { x: 4; text: "noise control" }
