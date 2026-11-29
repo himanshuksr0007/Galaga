@@ -336,7 +336,7 @@ PanelWindow {
 
                         // noise control -- nothing / cmf only, the buds' own modes (Sys.ear)
                         Column {
-                            visible: root.devIsBuds && !!Sys.ear
+                            visible: root.devIsBuds && !!Sys.ear && Sys.ancModes.length > 0
                             width: parent.width
                             spacing: 8
                             Lb { x: 4; text: "noise control" }

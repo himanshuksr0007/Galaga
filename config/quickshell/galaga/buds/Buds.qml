@@ -161,13 +161,14 @@ PanelWindow {
                 }
             }
 
-            // charge: left, right, case (case -- only when the earbuds are in it). Until ear replies -- empty
+            // charge: left, right, case (case -- only when the earbuds are in it); headphones and the
+            // neckband report one "bat". Until ear replies -- empty
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 330
                 spacing: 34
                 Repeater {
-                    model: ["l", "r", "case"].filter(k => Sys.ear?.[k] !== undefined)
+                    model: Sys.earBat
                     Column {
                         id: bat
                         required property string modelData
