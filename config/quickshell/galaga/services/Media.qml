@@ -18,8 +18,16 @@ Singleton {
     readonly property var players: Mpris.players.values
     readonly property MprisPlayer player: players.find(p => p.isPlaying) ?? players.find(p => p.trackTitle) ?? players[0] ?? null
     readonly property bool playing: player?.isPlaying ?? false
+    // browsers (x.com and the like) send line breaks in mpris metadata -- uncollapsed,
+    // an eliding Text wraps onto a second line and the layout comes apart
+    readonly property string title: flat(player?.trackTitle)
+    readonly property string artist: flat(player?.trackArtist)
     property bool positionWanted: false
     readonly property real position: positionWanted && player?.positionSupported ? player.position : 0
+
+    function flat(s) {
+        return String(s ?? "").replace(/\s+/g, " ").trim();
+    }
 
     function time(s) {
         s = Math.max(0, Math.floor(s || 0));

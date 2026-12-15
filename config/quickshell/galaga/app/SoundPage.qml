@@ -317,8 +317,8 @@ Item {
                 Art { id: sart; x: 10; anchors.verticalCenter: parent.verticalCenter; width: 56; height: 56; step: 4; url: Media.player?.trackArtUrl ?? "" }
                 Column {
                     anchors { left: sart.right; leftMargin: 14; right: sctl.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    SetLabel { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackTitle || "Nothing on" }
-                    Text { textFormat: Text.PlainText; width: parent.width; elide: Text.ElideRight; text: Media.player?.trackArtist ?? ""; font { family: Theme.ui; pixelSize: 12 } color: Theme.grey }
+                    SetLabel { width: parent.width; maximumLineCount: 1; elide: Text.ElideRight; text: Media.title || "Nothing on" }
+                    Text { textFormat: Text.PlainText; width: parent.width; maximumLineCount: 1; elide: Text.ElideRight; text: Media.artist; font { family: Theme.ui; pixelSize: 12 } color: Theme.grey }
                 }
                 Controls { id: sctl; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } size: 18; play: 40 }
             }
