@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import Quickshell
 import Quickshell.Networking
 import Quickshell.Services.UPower
@@ -89,9 +90,27 @@ Item {
         id: stage
         focus: true
         // type-anywhere: the password starts with the first key, no click. focus: true asks for it,
-        // these take it -- first frame, and again if the surface ever (re)appears without it
-        Component.onCompleted: forceActiveFocus()
-        onVisibleChanged: if (visible) forceActiveFocus()
+        // ensureFocus takes it -- first frame, and again whenever it is lost. Qt Wayland drops
+        // focusWindow when the seat keyboard goes away (s2idle wake, keyboard replug) without
+        // clearing its last-focus record: activeFocus falls off and keys are dropped. The guard
+        // keeps one monitor's surface from stealing focus from another's active one
+        readonly property bool winActive: Window.window ? Window.window.active : false
+        readonly property bool canFocus: visible && !root.auth.leaving && Boolean(Window.window) && (winActive || Qt.application.state !== Qt.ApplicationActive)
+        function ensureFocus() {
+            if (!stage.activeFocus && stage.canFocus) stage.forceActiveFocus();
+        }
+        Component.onCompleted: ensureFocus()
+        onCanFocusChanged: if (canFocus) ensureFocus()
+        onWinActiveChanged: if (winActive) ensureFocus()
+        onActiveFocusChanged: if (!activeFocus) Qt.callLater(ensureFocus)
+        Timer {
+            interval: 200
+            repeat: true
+            running: !stage.activeFocus && stage.canFocus
+            onTriggered: stage.ensureFocus()
+        }
+        HoverHandler { onHoveredChanged: if (hovered) stage.ensureFocus() }
+        TapHandler { onPressedChanged: if (pressed) stage.ensureFocus() }
 
         Keys.onPressed: e => {
             if (root.usersOpen && e.key === Qt.Key_Escape) { root.usersOpen = false; e.accepted = true; return; }
