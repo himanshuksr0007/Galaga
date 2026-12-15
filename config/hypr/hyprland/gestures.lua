@@ -12,6 +12,12 @@ hl.config({
         workspace_swipe_direction_lock           = true,
         workspace_swipe_direction_lock_threshold = 10,
         workspace_swipe_create_new               = true,
+        -- Step by desktop number (r), not among the desktops that happen to
+        -- exist (m, the default). A desktop is destroyed when its last window
+        -- leaves, so with m there was no swipe back to a cleared desktop 1 --
+        -- the swipe had no target and did nothing. With r the target is the
+        -- number next door, and swiping to it creates it on the spot.
+        workspace_swipe_use_r                    = true,
     },
 })
 
