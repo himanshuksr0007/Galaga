@@ -356,8 +356,9 @@ Singleton {
     // gtk and qt -- only on a colour change (shell.qml): apply() is also called on every rounding-ring step. The templates
     // are our own term/ (galaga's dark palette): their colours are swapped for the same roles' colours in the palette (the
     // greys, red, for qt also green/yellow/blue... from ansi), copies go to riceState/galaga, the ~/.config/... links are
-    // pointed at the copies. Nothing to change -- back to term/, as rice sets it. A real file (not a link) is not touched,
-    // like rice. The swap runs in two passes through @n@: a palette colour can coincide with a glyph colour replaced later.
+    // pointed at the copies. Nothing to change -- back to term/, as rice sets it. A real file and a foreign link
+    // (stow, own dotfiles) are not touched, like rice. The swap runs in two passes through @n@: a palette colour
+    // can coincide with a glyph colour replaced later.
     // gtk and qt take the colours at the next app start: gtk reads its gtk.css once, nudging the theme does not help
     // (checked on gtk 3 and 4).
     // ponytail: the light theme here is dark -- the gtk base is dark (adw-gtk3-dark): for wallpapers -- the same variant in
@@ -371,9 +372,19 @@ Singleton {
         const pairs = from.map((c, i) => [c, "#" + hex(Qt.lighter(to[i], 1))]).filter(([a, b]) => a !== b);
         const sed = pairs.map(([a], i) => ["-e", `s/${a}/@${i}@/gI`]).concat(pairs.map(([, b], i) => ["-e", `s/@${i}@/${b}/g`])).reduce((x, y) => x.concat(y), []);
         Quickshell.execDetached(["bash", "-c", `t=$1 o=$2; shift 2
+ours() {
+    [ -L "$1" ] || { [ ! -e "$1" ]; return; }
+    local p r d
+    p=$(readlink -f "$1") || return 0
+    for d in "$t" "$HOME/.config/quickshell"/*/term "$(dirname "$o")"; do
+        r=$(readlink -f "$d") || continue
+        case $p in "$r"/*) return 0 ;; esac
+    done
+    return 1
+}
 for f in gtk-3.0/gtk.css gtk-4.0/gtk.css qtengine.colors; do
     l=$HOME/.config/$f
-    [ -L "$l" ] || [ ! -e "$l" ] || continue
+    ours "$l" || continue
     if [ $# -gt 0 ]; then mkdir -p "$(dirname "$o/$f")" && sed "$@" "$t/$f" > "$o/$f" && ln -sfn "$o/$f" "$l"; else ln -sfn "$t/$f" "$l"; fi
 done
 # our gtk.css paints the window discs from window-buttons/ next to itself: in a recoloured copy that folder must

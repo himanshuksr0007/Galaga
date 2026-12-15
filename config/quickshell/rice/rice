@@ -15,11 +15,21 @@ cur=$(cat "$state/shell" 2>/dev/null)
 
 # terminal and apps in the shell's spirit: ~/.config/<f> points to the shell's term/<f>. starship and fastfetch read the config on every
 # launch, running cava (USR1) and btop (USR2) reload on signal, gtk -- on theme change (we toggle it back and forth),
-# qt (qtengine.colors from ~/.config/qtengine/config.json) -- on the next launch. We leave a real file (not a symlink) alone
+# qt (qtengine.colors from ~/.config/qtengine/config.json) -- on the next launch. We leave a real file (not a symlink) alone,
+# and a foreign symlink (stow, own dotfiles) too: only an empty spot and links into a shell's term/ or the state copies are replaced
+ours() {
+    [ -L "$1" ] || { [ ! -e "$1" ]; return; }
+    t=$(readlink -f "$1") || return 0
+    for d in "$q"/*/term "$state"; do
+        r=$(readlink -f "$d") || continue
+        case $t in "$r"/*) return 0 ;; esac
+    done
+    return 1
+}
 term() {
     for f in starship.toml fastfetch cava btop gtk-3.0/gtk.css gtk-4.0/gtk.css qtengine.colors; do
         [ -e "$q/$1/term/$f" ] || continue
-        [ -L "$HOME/.config/$f" ] || [ ! -e "$HOME/.config/$f" ] || continue
+        ours "$HOME/.config/$f" || continue
         ln -sfn "$q/$1/term/$f" "$HOME/.config/$f"
     done
     pkill -USR1 -x cava; pkill -USR2 -x btop
