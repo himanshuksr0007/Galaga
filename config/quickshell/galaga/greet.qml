@@ -173,7 +173,7 @@ ShellRoot {
         id: gate
         property string buffer: ""
         property bool fail: false
-        property string msg: "" // what pam itself said (faillock's lockout, say) -- the face shows it over its own text
+        property string msg: "" // pam notices worth showing verbatim (faillock's lockout, an expired password) -- the face shows it over its own "invalid password"
         property bool leaving: false
         property bool busy: false
         property string user: ""
@@ -214,15 +214,16 @@ ShellRoot {
         function onAuthMessage(message, error, responseRequired, echoResponse) {
             // password-only flow: answer the prompts that want the password, ignore the rest
             // (info texts, recoverable errors like a misread fingerprint -- the face has no place for them);
-            // an error text is kept: faillock's lockout notice arrives this way and beats a generic "wrong"
-            if (error && message) gate.msg = message;
+            // a lockout or expiry notice is kept, pam's plain wrong-password narration is not --
+            // the face's own "invalid password" covers that, same as on the lock
+            if (error && message && /lock|unlock|minutes?|seconds?|expired/i.test(message)) gate.msg = message;
             if (responseRequired) { gate.live = true; Greetd.respond(gate.buffer); }
         }
         function onAuthFailure(message) {
             gate.live = false;
             gate.busy = false;
             gate.buffer = "";
-            if (message) gate.msg = message; // pam's own words (a faillock lockout) over the generic failure
+            if (message && /lock|unlock|minutes?|seconds?|expired/i.test(message)) gate.msg = message; // a lockout notice over the generic failure
             gate.fail = true; // the face shakes and goes red, as on the lock
         }
         function onError(error) {

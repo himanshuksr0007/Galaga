@@ -18,7 +18,7 @@ ShellRoot {
         id: gate
         property string buffer: ""
         property bool fail: false
-        property string msg: "" // what pam says besides the prompt: faillock's "account locked, N minutes left", else empty
+        property string msg: "" // pam notices worth showing verbatim: faillock's "account locked, N minutes left", an expired password; else empty and the face says "invalid password"
         property bool leaving: false // password accepted: the surface finishes the exit, then unlockT releases the lock
         readonly property bool busy: pam.active
         function submit() {
@@ -33,7 +33,11 @@ ShellRoot {
         config: "lock"
         configDirectory: Quickshell.shellPath("pam")
         onResponseRequiredChanged: if (responseRequired) respond(gate.buffer)
-        onPamMessage: if (!responseRequired) gate.msg = (gate.msg + " " + message).trim()
+        // pam also narrates a plain wrong password ("Authentication failure" and kin) -- that
+        // is not news, the face's own "invalid password" covers it. Keep only the notices that
+        // say something the face cannot: a lockout and how long it lasts, an expired password
+        onPamMessage: if (!responseRequired && /lock|unlock|minutes?|seconds?|expired/i.test(message))
+            gate.msg = (gate.msg + " " + message).trim()
         onCompleted: res => {
             gate.buffer = "";
             if (res === PamResult.Success) {
