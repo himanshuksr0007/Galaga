@@ -7,7 +7,7 @@ import Quickshell.Services.UPower
 
 // house rules: ~/.config/demonshot/rules.json -- the single source of truth for settings.
 // Editing from Settings writes the file (writeAdapter) and calls the needed apply itself;
-// shell.qml calls the apply functions (monitor, windows, motion, night, input, idle) at startup.
+// shell.qml calls monitor/input/motion/night/idle + Theme.apply at startup; windows() only from the Settings resize toggle.
 // the lock (lock.qml) also reads Theme -> Rules, but applies nothing
 Singleton {
     id: root

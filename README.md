@@ -301,6 +301,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**SenulMapa**](https://github.com/SenulMapa/glyph-rice): the lock length-hiding idea, the
   portrait scale fix, the monitor/input guards.
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.
+- [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
 
 The Vesktop theme stands on [refact0r's midnight](https://github.com/refact0r/midnight-discord)
 (MIT), and the LocalSend Nautilus extension follows Omarchy's (MIT). The five welcome

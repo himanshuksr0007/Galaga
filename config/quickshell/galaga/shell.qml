@@ -384,11 +384,14 @@ ShellRoot {
         Rules.monitor();
         Rules.input();
         Rules.motion();
-        Theme.apply();
+        Theme.apply(true); // startup and config reload: force the blur repair too
     }
+    // a burst of reloads (autosave, git checkout touching several files) coalesces into one re-apply --
+    // each carries a renderer reload now, so uncoalesced they flicker every window per file
+    Timer { id: hyprT; interval: 300; onTriggered: shell.hypr() }
     Connections {
         target: Hyprland
-        function onRawEvent(e) { if (e.name === "configreloaded") shell.hypr(); }
+        function onRawEvent(e) { if (e.name === "configreloaded") hyprT.restart(); }
     }
     // a screen was plugged in -- its scale and refresh come from settings -> displays (Rules.store.outs)
     Connections {

@@ -328,19 +328,25 @@ Singleton {
     readonly property var ansi: ["#0E0E0E", "#D71921", "#9BB59A", "#D9C38A", "#8EA3C2", "#B79BC2", "#8FB8B8", "#C9C9C9",
                                  "#4A4A4A", "#F0434B", "#B5CCB4", "#E8D6A8", "#AABBD4", "#CDB6D6", "#ABCDCD", "#F2F2F2"]
 
-    function apply() {
+    // Hyprland only re-blurs damaged regions: toggling blur (ultra/game/reload) leaves existing
+    // windows flat until they move. A renderer reload in the same eval re-attaches it everywhere.
+    property bool _blurApplied: true
+    function apply(repaintAll) {
         // game mode (Rules.store.game) -- on top of the settings, like ultra: border 1, no gaps or rounding, tearing for
         // windows with immediate (games, hyprland/rules.lua). Exit -- your values return, allow_tearing -- false, as in general.lua
         const r = Rules.store, g = r.game, flat = g && !r.gameGaps; // flat -- game mode without "keep gaps"
         const c = x => `"rgb(${hex(x)})"`;
+        const blur = Rules.blurOn;
+        const repair = (repaintAll || blur !== _blurApplied) ? " hl.dispatch(hl.dsp.force_renderer_reload())" : "";
+        _blurApplied = blur;
         // shadow: in dark -- a barely visible white glow, in light -- a soft black
         const shadow = light ? "rgba(0000002E)" : `rgba(${hex(fg)}1A)`;
         hypr(`hl.config({ general = { gaps_in = ${flat ? 0 : r.gapsIn}, gaps_out = ${flat ? 0 : r.gapsOut}, border_size = ${flat ? 1 : r.border}, allow_tearing = ${g}, `
            + `col = { active_border = ${c(fg)}, inactive_border = ${c(s3)} } }, `
-           + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn} }, shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
+           + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${blur} }, shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
            + `group = { col = { border_active = ${c(fg)}, border_inactive = ${c(s3)}, border_locked_active = ${c(fg)}, border_locked_inactive = ${c(mute)} }, `
            + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
-           + `misc = { background_color = ${c(bg)} } })`);
+           + `misc = { background_color = ${c(bg)} } })` + repair);
 
         kitty.setText("# galaga: written by Theme.apply(), do not edit by hand\n" + [
             ["font_family", "Space Mono"], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
