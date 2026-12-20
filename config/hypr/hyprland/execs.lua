@@ -35,9 +35,29 @@ hl.on("hyprland.start", function()
         .. "_JAVA_AWT_WM_NONREPARENTING XCURSOR_THEME XCURSOR_SIZE"
     )
 
-    -- Keyring and auth
+    -- Keyring and auth. polkit-gnome is the prompt unless Galaga's own
+    -- agent is switched on (settings -> features, featPolkit in the
+    -- persisted state): only an explicit true suppresses it, and any
+    -- read or parse failure starts it, so the session always has an
+    -- agent. The shell agent falls back the same way if it cannot
+    -- register (polkit/PolkitGate.qml)
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
-    hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
+    local galaga_polkit = false
+    do
+        local state_home = os.getenv("XDG_STATE_HOME")
+        if not state_home or state_home == "" then
+            state_home = (os.getenv("HOME") or "") .. "/.local/state"
+        end
+        local f = io.open(state_home .. "/rice/galaga.json", "r")
+        if f then
+            local text = f:read("*a") or ""
+            f:close()
+            galaga_polkit = text:find('"featPolkit"%s*:%s*true') ~= nil
+        end
+    end
+    if not galaga_polkit then
+        hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
+    end
 
     -- Clipboard history
     hl.exec_cmd("wl-paste --type text --watch cliphist -max-items 100 store")

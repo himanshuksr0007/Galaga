@@ -296,6 +296,7 @@ Singleton {
             property string devLast: ""      // last project opened from dev mode; it sorts first there
             property bool featShot: true       // shot: grab text (OCR) and scan QR modes (shot/Shot.qml)
             property bool featLyrics: false    // synced lyrics in the deck (services/Lyrics): off by default -- on sends track names to lrclib.net, only while the deck is open
+            property bool featPolkit: false    // galaga polkit agent (polkit/PolkitGate): off by default -- polkit-gnome is the prompt and the fallback; execs.lua reads this key at login
             property bool featGameAuto: true   // a fullscreen game turns on game mode (+ dnd) by itself (services/Game.qml)
             property bool snap: true       // windows-style snapping (services/Snap): super+arrows snap, super+z opens the layouts
             property bool snapLinked: true // snapped neighbours resize together: drag one window's edge, the next one follows

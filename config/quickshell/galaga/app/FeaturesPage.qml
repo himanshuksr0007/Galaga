@@ -134,6 +134,7 @@ Item {
                     SetToggle { label: "quick notes · super+shift+n"; on: Theme.state.featNotes; onFlip: want => Theme.state.featNotes = want }
                     SetToggle { label: "shot text + qr"; on: Theme.state.featShot; onFlip: want => Theme.state.featShot = want }
                     SetToggle { label: "synced lyrics · sends track names to lrclib.net"; on: Theme.state.featLyrics; onFlip: want => Theme.state.featLyrics = want }
+                    SetToggle { label: "galaga polkit agent · replaces the GNOME prompt"; on: Theme.state.featPolkit; onFlip: want => Theme.state.featPolkit = want }
                     SetToggle { label: "auto game mode"; on: Theme.state.featGameAuto; onFlip: want => Theme.state.featGameAuto = want }
                     SetToggle {
                         label: "sounds"

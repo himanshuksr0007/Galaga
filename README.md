@@ -188,6 +188,17 @@ does not render and the behaviour does not run.
   on the overview cards, crossfading on switch.
 - **Shot text + QR** — two more shot modes: OCR a region to the clipboard, scan a QR
   or barcode into a link (tesseract, zbar).
+- **Synced lyrics** — off by default; while on, the deck's media section shows the
+  current line from LRCLIB, and track names go to lrclib.net only while the deck is
+  open. Nothing is cached on disk.
+- **Galaga polkit agent** — off by default: `polkit-gnome` is the authentication
+  prompt, and it stays installed as the fallback. Switching the agent on in
+  settings → features replaces that prompt with Galaga's own, which always shows
+  what is being authorised. If it cannot register, the switch turns itself back
+  off and the GNOME prompt returns; switching it off by hand does the same. While
+  it is on, a shell crash leaves no prompt until the shell respawns and
+  re-registers — requests in that window are denied, never waved through — so
+  turn it off before switching shells.
 - **Profile picture** — Prefs → LOOK → photo: a path field with a live preview (the
   toolkit has no file dialog; the field is the honest version). The lock shows it
   round-clipped inside the dot ring; `./install.sh --greeter` syncs it to the boot face.
@@ -346,7 +357,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
   navigation over the Quick notifications with boosted card scrolling, and
   caffeine persisting across restarts with the idle listeners held off, the
   launcher writing recent counts after the app starts, and the Wayland
-  environment handed to systemd and D-Bus at login.
+  environment handed to systemd and D-Bus at login. rajan9884 also
+  brought the Quickshell polkit agent — here it is off by default, the
+  authorisation message is shown, and polkit-gnome stays as fallback.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yash-3933**](https://github.com/yash-3933): capture shortcuts that open the panel
   in screen, window or record mode.

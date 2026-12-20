@@ -23,6 +23,7 @@ import "launcher"
 import "meter"
 import "mirror"
 import "note"
+import "polkit"
 import "power"
 import "quick"
 import "settings"
@@ -345,6 +346,24 @@ ShellRoot {
     SnapZone {}
     Vpn { id: vpn }
     LazyLoader { active: !Theme.state.welcomed; Welcome {} } // the first-login card; the features page brings it back
+    // polkit agent (settings -> features, off by default): loaded only
+    // while its toggle is on. Turning it off -- by hand, or the gate
+    // reverting it after a failed registration -- unloads the agent
+    // first; polkit-gnome starts once that unload has settled, so the
+    // two never race for the one registration slot
+    LazyLoader { active: Theme.state.featPolkit; PolkitGate {} }
+    Timer {
+        id: gnomeBack
+        interval: 700
+        onTriggered: Quickshell.execDetached(["/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"])
+    }
+    Connections {
+        target: Theme.state
+        function onFeatPolkitChanged() {
+            if (Theme.state.featPolkit) gnomeBack.stop();
+            else gnomeBack.restart();
+        }
+    }
     readonly property bool autoGame: Game.on // starts services/Game: a fullscreen game turns on game mode and dnd
     readonly property bool autoPower: PowerAuto.on // starts services/PowerAuto: battery saver on battery, by itself (settings -> battery)
     readonly property bool autoBtAgent: BtAgent.on // starts services/BtAgent: the pairing agent bluez needs to complete any bond
