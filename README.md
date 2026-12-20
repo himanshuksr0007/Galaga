@@ -321,6 +321,11 @@ ported here change by change; every ported commit names its author in a `Co-auth
   and the git piece with the launcher dev mode — off by default, and held
   to his rule that a repo's own config never runs a command, clicked
   actions included; the security piece from the same series was not taken.
+  Then the selective half of his grouped bar modules: the sys piece
+  (temperature and disk, red past 85, storage one click away) and pinned
+  apps, empty by default — the conn group, palette slimming, split mode,
+  clean-cache and clash vpn parts were not taken, and quitting a pinned
+  app never kills by process name.
 - [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
   [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
   with started/saved/failed notices and a cancelled region pick staying silent, and

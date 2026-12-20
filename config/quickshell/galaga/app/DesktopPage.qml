@@ -37,7 +37,7 @@ Item {
         battery: "\u{F0079}", buds: "\u{F02CB}", player: "\u{F040A}", system: "\u{F0128}", cat: "\u{F011B}", cava: "\u{F0EA2}",
         clock: "\u{F0150}", perf: "\u{F04C5}", net: "\u{F05A9}", media: "\u{F075A}",
         wifi: "\u{F05A9}", bluetooth: "\u{F00AF}", sound: "\u{F057E}", notes: "\u{F009A}", focus: "\u{F13AB}",
-        power: "\u{F0425}", trayApps: "\u{F0143}", agents: "\u{F06A9}", music: "\u{F075A}", git: "\u{F02A2}"
+        power: "\u{F0425}", trayApps: "\u{F0143}", agents: "\u{F06A9}", music: "\u{F075A}", git: "\u{F02A2}", sys: "\u{F04C5}", apps: "\u{F003B}"
     })
     // round home widgets, the rest -- a square
     readonly property var rounds: ["weather", "cpu", "ram", "gpu", "disk", "battery", "buds", "cava"]
@@ -140,6 +140,21 @@ Item {
     property real deckDx: 0
     readonly property real deckAt: Math.max(10, Math.min(10 + (Theme.state.deck.length - 1) * 104, 10 + deckFrom * 104 + deckDx))
     readonly property int deckTo: Math.round((deckAt - 10) / 104)
+
+    // pinned bar apps: search the installed apps, pin or unpin; the bar's
+    // apps group shows them (empty by default, hidden while empty)
+    property string barAppQuery: ""
+    readonly property var barAppHits: {
+        const q = barAppQuery.trim().toLowerCase();
+        return DesktopEntries.applications.values
+            .filter(e => !e.noDisplay && (!q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q)))
+            .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8);
+    }
+    function pinApp(id) {
+        Theme.state.barApps = Theme.state.barApps.includes(id)
+            ? Theme.state.barApps.filter(k => k !== id)
+            : Theme.state.barApps.concat([id]);
+    }
 
     // ---- bar state ----
     property int barCur: 0
@@ -621,6 +636,60 @@ Item {
                     icons: pg.icons
                     used: Theme.state.bar
                     onToggled: key => pg.barCur = pg.flip("bar", key, pg.barCur)
+                }
+                Lb { text: `pinned apps · ${Theme.state.barApps.length}`; px: 11; color: Theme.mute }
+                SetCard {
+                    Rectangle {
+                        width: 380
+                        height: 44
+                        radius: 22
+                        color: Theme.s2
+                        TextInput {
+                            id: barAppIn
+                            anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.fg
+                            selectionColor: Theme.s3
+                            selectedTextColor: Theme.fg
+                            font { family: Theme.ui; pixelSize: 14 }
+                            clip: true
+                            onTextChanged: pg.barAppQuery = text
+                            Text {
+                                visible: !barAppIn.text
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "search apps to pin"
+                                font { family: Theme.ui; pixelSize: 12 }
+                                color: Theme.mute
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: pg.barAppHits
+                        SetRow {
+                            required property var modelData
+                            required property int index
+                            label: modelData.name
+                            sub: Theme.state.barApps.includes(modelData.id) ? "pinned" : modelData.id
+                            clickable: true
+                            divider: index < pg.barAppHits.length - 1
+                            onHit: pg.pinApp(modelData.id)
+                            Rectangle {
+                                visible: Theme.state.barApps.includes(modelData.id)
+                                width: 9
+                                height: 9
+                                radius: 4.5
+                                color: Theme.accent
+                            }
+                        }
+                    }
+                    Lb {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        topPadding: 10
+                        text: "pinned apps live in the bar's apps group; add it from the tray above"
+                        px: 10.5
+                        color: Theme.mute
+                    }
                 }
             }
 

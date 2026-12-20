@@ -14,6 +14,8 @@ Singleton {
     property bool processesWanted: false
     property bool uptimeWanted: false
     property bool cat: false   // the RunCat is in the bar tray: it needs cpu on the same 2 s step, without detailed
+    property bool barWanted: false  // the sys piece is in a visible bar: temps and net rates, without detailed
+    property bool diskWanted: false // the sys piece wants the disk share; near-free, it survives lite
 
     property real cpu: 0          // 0…1
     property var cores: []        // 0...1 per core
@@ -129,6 +131,16 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
         }
     }
 
+    onBarWantedChanged: if (barWanted) Qt.callLater(root.sample)
+    onDiskWantedChanged: if (diskWanted && !df.running) df.running = true
+    // the disk share moves slowly: a minute is plenty, for the bar and detailed alike
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.detailed || root.diskWanted
+        onTriggered: if (!df.running) df.running = true
+    }
+
     onDetailedChanged: {
         if (!detailed) {
             prev = { cpu: prev.cpu }; // the next detailed sample primes the per-core counters again
@@ -141,7 +153,7 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
 
     Timer {
         interval: Theme.statsMs
-        running: root.detailed || root.cat
+        running: root.detailed || root.cat || root.barWanted
         repeat: true
         triggeredOnStart: true
         onTriggered: Qt.callLater(root.sample)
@@ -165,9 +177,18 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
     }
 
     function sample() {
-        if (!root.detailed && !root.cat) return;
+        if (!root.detailed && !root.cat && !root.barWanted) return;
         sampleCpu();
-        if (!root.detailed) return;
+        if (!root.detailed && !root.barWanted) return;
+        if (!root.detailed) {
+            // the sys piece alone: temps and net, nothing else sampled
+            root.cpuTemp = root.num(cpuTempF) / 1000;
+            if (root.read(gpuPm).startsWith("suspend")) root.gpuTemp = 0;
+            else if (root.gpuType === "intel") root.gpuTemp = root.cpuTemp;
+            else if (root.gpuType === "drm") root.gpuTemp = root.num(gpuTempF) / 1000;
+            sampleNet();
+            return;
+        }
 
         const kv = {};
         for (const l of root.read(meminfo).split("\n")) {
@@ -201,16 +222,7 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
             root.vramTotal = root.num(vramTotalF) / 1073741824;
         }
 
-        // network: interface of the default route
-        const r = root.read(route).split("\n").find(l => l.split("\t")[1] === "00000000");
-        root.iface = r ? r.split("\t")[0] : "";
-        const line = root.read(netdev).split("\n").find(l => l.trim().startsWith(root.iface + ":"));
-        if (line) {
-            const f = line.split(":")[1].trim().split(/\s+/).map(Number), now = Date.now();
-            const [px, pt] = root.prevNet, dt = (now - pt) / 1000;
-            if (pt && dt > 0) { root.rx = (f[0] - px[0]) / dt; root.tx = (f[8] - px[1]) / dt; }
-            root.prevNet = [[f[0], f[8]], now];
-        }
+        sampleNet();
 
         if (root.frequencyWanted) Qt.callLater(root.sampleFrequency);
         if (root.processesWanted) Qt.callLater(root.sampleProcesses);
@@ -231,6 +243,19 @@ for g in /sys/class/drm/card*/gt/gt0; do [ -e "$g/rc6_residency_ms" ] && { echo 
 
     function sampleProcesses() {
         if (root.processesWanted && !ps.running) ps.running = true;
+    }
+
+    // network: interface of the default route, rates from the counters
+    function sampleNet() {
+        const r = root.read(route).split("\n").find(l => l.split("\t")[1] === "00000000");
+        root.iface = r ? r.split("\t")[0] : "";
+        const line = root.read(netdev).split("\n").find(l => l.trim().startsWith(root.iface + ":"));
+        if (line) {
+            const f = line.split(":")[1].trim().split(/\s+/).map(Number), now = Date.now();
+            const [px, pt] = root.prevNet, dt = (now - pt) / 1000;
+            if (pt && dt > 0) { root.rx = (f[0] - px[0]) / dt; root.tx = (f[8] - px[1]) / dt; }
+            root.prevNet = [[f[0], f[8]], now];
+        }
     }
 
     function rate(b) {

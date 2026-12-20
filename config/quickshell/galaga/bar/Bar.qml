@@ -28,6 +28,7 @@ PanelWindow {
     signal clockClicked(var origin)
     signal powerCardClicked(Item anchor)
     signal musicClicked(Item anchor)
+    signal storageClicked
 
     readonly property bool vert: Theme.state.barAt !== "top" // everything but top (and unknown) -- at the left
     anchors { left: true; right: !vert; top: true; bottom: vert }
@@ -259,12 +260,13 @@ PanelWindow {
                         required property string modelData
                         // Keep the old slot dimensions so saved layouts keep their spacing.
                         readonly property bool reserved: modelData === "mode"
-                        readonly property bool barAction: !reserved && modelData !== "power" && modelData !== "focus" && modelData !== "git"
+                        readonly property bool barAction: !reserved && modelData !== "power" && modelData !== "focus" && modelData !== "git" && modelData !== "sys" && modelData !== "apps"
                         sourceComponent: reserved ? modeGap : root.parts[modelData] ?? null
                         visible: !!sourceComponent && (modelData !== "battery" || root.bat.isLaptopBattery) && (modelData !== "focus" || Theme.state.featFocus)
                             && (modelData !== "agents" || Sessions.list.length > 0)
                             && (modelData !== "music" || !!Media.player)
                             && (modelData !== "git" || (Theme.state.featDev && Dev.repo !== ""))
+                            && (modelData !== "apps" || Theme.state.barApps.length > 0)
                         // the glyphs are small and the tray's spacing leaves 20 px of dead
                         // space between them: the hit area grows 10 px into the gap on
                         // every side, so neighbouring areas meet at the gap's middle and
@@ -297,7 +299,7 @@ PanelWindow {
         }
     }
 
-    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC, music: musicC, git: gitC })
+    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC, music: musicC, git: gitC, sys: sysC, apps: appsC })
     Component {
         id: trayAppsC
         Icon {
@@ -527,6 +529,64 @@ PanelWindow {
         target: Dev
         function onRepoChanged() { if (!Dev.repo) root.gitOpen = false; }
     }
+
+    // sys: temperature and disk at a glance, red past 85 either way --
+    // palette only. Hover -- temps, network, disk, and the way into
+    // settings -> storage, where cleaning lives; no clean button here
+    readonly property real diskUsed: SysStats.disks[0]?.used ?? 0
+    readonly property bool sysHot: SysStats.cpuTemp >= 85 || diskUsed >= 0.85
+    Component {
+        id: sysC
+        Item {
+            id: sysw
+            implicitWidth: sysrow.implicitWidth
+            implicitHeight: sysrow.implicitHeight
+            HoverHandler { onHoveredChanged: { root.sysHot2 = hovered; root.peekS(sysw); } Component.onDestruction: root.sysHot2 = false }
+            Pile {
+                id: sysrow
+                anchors.centerIn: parent
+                spacing: 6
+                Icon { text: "\u{F04C5}"; color: root.sysHot ? Theme.red : Theme.grey }
+                Lb {
+                    visible: SysStats.cpuTemp > 0
+                    text: Math.round(SysStats.cpuTemp) + "°"
+                    px: 11
+                    color: root.sysHot ? Theme.red : Theme.fg
+                }
+            }
+        }
+    }
+    property bool sysHot2: false
+    property point sysAt
+    property bool sysOpen: false
+    readonly property bool sysAny: sysHot2 || spopHov.hovered
+    function peekS(it) { if (!spop.visible) sysAt = it.mapToItem(pill, it.width, it.height); }
+    onSysAnyChanged: sysAny ? sysOpenT.restart() : sysCloseT.restart()
+    Timer { id: sysOpenT; interval: 180; onTriggered: if (root.sysAny) root.sysOpen = true }
+    Timer { id: sysCloseT; interval: 300; onTriggered: if (!root.sysAny) root.sysOpen = false }
+
+    // apps: the pinned apps (settings -> desktop & deck), empty by
+    // default and hidden while empty. Hover -- a row each: open, quit
+    // where quitting is safe, right-click unpins
+    Component {
+        id: appsC
+        Item {
+            id: appsw
+            implicitWidth: 20
+            implicitHeight: 20
+            HoverHandler { onHoveredChanged: { root.appsHot = hovered; root.peekA(appsw); } Component.onDestruction: root.appsHot = false }
+            Icon { anchors.centerIn: parent; text: "\u{F003B}" }
+        }
+    }
+    property bool appsHot: false
+    property point appsAt
+    property bool appsOpen: false
+    readonly property bool appsAny: appsHot || apopHov.hovered
+    function peekA(it) { if (!apop.visible) appsAt = it.mapToItem(pill, it.width, it.height); }
+    onAppsAnyChanged: appsAny ? appsOpenT.restart() : appsCloseT.restart()
+    Timer { id: appsOpenT; interval: 180; onTriggered: if (root.appsAny) root.appsOpen = true }
+    Timer { id: appsCloseT; interval: 300; onTriggered: if (!root.appsAny) root.appsOpen = false }
+    function unpin(key) { Theme.state.barApps = Theme.state.barApps.filter(k => k !== key); }
 
     // focus: a ring that drains as the timer runs, the remaining time under it in Doto;
     // hover or tap -- the timer card below. The timer itself is the Focus singleton
@@ -963,6 +1023,157 @@ PanelWindow {
                             TapHandler { onTapped: Dev.fetch() }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // the sys card
+    PopupWindow {
+        id: spop
+        property real t: root.sysOpen ? 1 : 0
+        Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+        visible: t > 0
+        anchor.item: pill
+        anchor.rect: root.vert ? Qt.rect(pill.width + 14, root.sysAt.y, 1, 1) : Qt.rect(root.sysAt.x, pill.height + 14, 1, 1)
+        anchor.edges: Edges.Top | Edges.Left
+        anchor.gravity: root.vert ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Left
+        implicitWidth: Math.ceil(360 * Theme.s)
+        implicitHeight: Math.ceil(scard.height * Theme.s)
+        color: "transparent"
+        Stage {
+            Rectangle {
+                id: scard
+                width: 360
+                height: sbody.height + 52
+                radius: Theme.corner(36)
+                color: Theme.s1
+                border { width: 1; color: Theme.s2 }
+                opacity: spop.t
+                transform: Translate { x: root.vert ? -16 * (1 - spop.t) : 0; y: root.vert ? 0 : -16 * (1 - spop.t) }
+                HoverHandler { id: spopHov }
+                Column {
+                    id: sbody
+                    x: 26
+                    y: 26
+                    width: parent.width - 52
+                    spacing: 14
+                    Row {
+                        spacing: 26
+                        Column {
+                            visible: SysStats.cpuTemp > 0
+                            spacing: 4
+                            Lb { text: "cpu" }
+                            Num { text: Math.round(SysStats.cpuTemp) + "°"; font.pixelSize: 34; color: SysStats.cpuTemp >= 85 ? Theme.red : Theme.fg }
+                        }
+                        Column {
+                            visible: SysStats.gpuTemp > 0
+                            spacing: 4
+                            Lb { text: "gpu" }
+                            Num { text: Math.round(SysStats.gpuTemp) + "°"; font.pixelSize: 34; color: SysStats.gpuTemp >= 85 ? Theme.red : Theme.fg }
+                        }
+                        Column {
+                            spacing: 4
+                            Lb { text: "disk" }
+                            Num { text: Math.round(root.diskUsed * 100) + "%"; font.pixelSize: 34; color: root.diskUsed >= 0.85 ? Theme.red : Theme.fg }
+                        }
+                    }
+                    Seg { width: parent.width; height: 6; n: 24; f: root.diskUsed; on: root.diskUsed >= 0.85 ? Theme.red : Theme.fg }
+                    Lb {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: SysStats.iface ? `${SysStats.iface} · down ${SysStats.rate(SysStats.rx)} · up ${SysStats.rate(SysStats.tx)}` : "no network"
+                        px: 10
+                    }
+                    Rectangle {
+                        width: storageLb.implicitWidth + 36
+                        height: 40
+                        radius: 20
+                        color: Theme.s2
+                        Lb { id: storageLb; anchors.centerIn: parent; text: "storage"; color: Theme.fg }
+                        TapHandler { onTapped: { root.sysOpen = false; root.storageClicked(); } }
+                    }
+                }
+            }
+        }
+    }
+
+    // the pinned-apps card
+    PopupWindow {
+        id: apop
+        property real t: root.appsOpen ? 1 : 0
+        Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+        visible: t > 0
+        anchor.item: pill
+        anchor.rect: root.vert ? Qt.rect(pill.width + 14, root.appsAt.y, 1, 1) : Qt.rect(root.appsAt.x, pill.height + 14, 1, 1)
+        anchor.edges: Edges.Top | Edges.Left
+        anchor.gravity: root.vert ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Left
+        implicitWidth: Math.ceil(360 * Theme.s)
+        implicitHeight: Math.ceil(acard.height * Theme.s)
+        color: "transparent"
+        Stage {
+            Rectangle {
+                id: acard
+                width: 360
+                height: abody.height + 52
+                radius: Theme.corner(36)
+                color: Theme.s1
+                border { width: 1; color: Theme.s2 }
+                opacity: apop.t
+                transform: Translate { x: root.vert ? -16 * (1 - apop.t) : 0; y: root.vert ? 0 : -16 * (1 - apop.t) }
+                HoverHandler { id: apopHov }
+                Column {
+                    id: abody
+                    x: 26
+                    y: 26
+                    width: parent.width - 52
+                    spacing: 10
+                    Lb { text: "pinned apps" }
+                    Repeater {
+                        model: Theme.state.barApps
+                        Item {
+                            id: arow
+                            required property string modelData
+                            width: abody.width
+                            height: 48
+                            AppState { id: astate; key: arow.modelData; watch: root.appsOpen }
+                            Image {
+                                id: aicon
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 32
+                                height: 32
+                                sourceSize: Qt.size(64, 64)
+                                source: astate.icon ? Quickshell.iconPath(astate.icon, "application-x-executable") : ""
+                                opacity: astate.alive ? 1 : 0.45
+                            }
+                            Column {
+                                anchors { left: aicon.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                                spacing: 2
+                                Lb { text: astate.name; color: Theme.fg; px: 11 }
+                                Lb { text: astate.status; px: 9.5 }
+                            }
+                            Rectangle {
+                                visible: astate.canQuit
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                width: quitLb.implicitWidth + 28
+                                height: 34
+                                radius: 17
+                                color: Theme.s2
+                                Lb { id: quitLb; anchors.centerIn: parent; text: "quit"; color: Theme.fg; px: 10 }
+                                TapHandler { onTapped: astate.quit() }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                z: -1
+                                onClicked: e => {
+                                    if (e.button === Qt.RightButton) root.unpin(arow.modelData);
+                                    else { astate.open(); root.appsOpen = false; }
+                                }
+                            }
+                        }
+                    }
+                    Lb { text: "right-click a row to unpin"; px: 9.5; color: Theme.mute }
                 }
             }
         }

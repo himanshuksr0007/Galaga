@@ -312,6 +312,7 @@ Singleton {
             // Drop the retired keyboard indicator from saved tray orders.
             onBarChanged: if (Array.isArray(bar) && bar.includes("layout")) bar = bar.filter(id => id !== "layout")
             property bool barAgentsSeen: false // agents was offered to the tray once (see onCompleted)
+            property var barApps: []      // apps pinned in the bar's apps group (settings -> desktop & deck); empty -- the group does not show
             property bool barTitle: true   // window title stacked in the bar
             property bool barWsApps: false // workspace dots become app icons (settings -> desktop & deck); off by default
             property bool barWsMono: true  // inactive desks' icons desaturated and dimmed; only shown while barWsApps is on
@@ -338,7 +339,7 @@ Singleton {
     // deck sections
     readonly property var decks: ["clock", "weather", "perf", "net", "media", "min"]
     // bar tray
-    readonly property var bars: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "power", "cat", "agents", "music", "git"]
+    readonly property var bars: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "power", "cat", "agents", "music", "git", "sys", "apps"]
 
     // ---- the look of everything outside the shell. Called only by shell.qml: at startup and on theme change ----
     // hypr inherits from demonshot: monitor, input, idle, night light and motion are set by its Rules (shell.qml), animations -- from the

@@ -312,6 +312,8 @@ ShellRoot {
     Binding { target: Media; property: "positionWanted"; value: deck.positionWanted || Array.from(screenSurfaces.instances).some(surface => surface.homePositionWanted || surface.barMusicWanted) }
     Binding { target: Dev; property: "watch"; value: Theme.state.featDev && Theme.state.bar.includes("git") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
     Binding { target: Dev; property: "active"; value: Array.from(screenSurfaces.instances).some(surface => surface.barObj.gitOpen) }
+    Binding { target: SysStats; property: "barWanted"; value: !Theme.perfLite && Theme.state.bar.includes("sys") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
+    Binding { target: SysStats; property: "diskWanted"; value: Theme.state.bar.includes("sys") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
     Binding { target: SysStats; property: "cat"; value: !Theme.perfLite && Theme.state.bar.includes("cat") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
 
     Variants {
@@ -345,6 +347,7 @@ ShellRoot {
                 onBtClicked: origin => shell.toggleStatus(btMenu, screenBar, origin)
                 onWifiClicked: origin => shell.toggleStatus(wifiMenu, screenBar, origin)
                 onPowerCardClicked: anchor => shell.toggleBarPower(screenBar, anchor)
+                onStorageClicked: shell.openSettings("storage")
                 onMusicClicked: anchor => { shell.closeStatus(null, 0); shell.closeTray(); quick.close(); shell.closeMusic(screenBar); screenBar.toggleMusic(anchor); }
                 onPowerClicked: { shell.closeStatus(null, 0); shell.closeTray(); shell.togglePower(); }
                 onClockClicked: origin => {
