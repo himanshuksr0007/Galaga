@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
+import "selection.js" as Selection
 
 // screenshot: the screen freezes (grim to a file, the frame under the overlay) and dims; region -- a white 1px frame with dots at the corners
 // and Doto size, a magnifier at the cursor -- pixels as dots in a circle and the color. Modes -- chips in the pill at the bottom.
@@ -42,6 +43,7 @@ Scope {
     // text/qr results: no image -- the decoded text, and which reader produced it
     property string shotText: ""
     property string shotKind: ""
+    property bool shotCopied: true
     readonly property bool shotLink: shotText.startsWith("http://") || shotText.startsWith("https://")
     property rect shotRect
     property bool shotRec: false
@@ -55,11 +57,26 @@ Scope {
     property bool wasActive: false
     function checkDone() { Qt.callLater(root.doCheck); }
     function doCheck() {
+        root.releaseFrame();
         if (wasActive && !aim.visible && !fired.visible && !fx.running && !editor.busy
             && !freeze.running && !take.running && !read.running && !last.running) {
             wasActive = false;
             dismissed();
         }
+    }
+    // the frozen frame is a picture of the whole desktop: once the aim is
+    // gone and no crop is reading it, delete it instead of leaving it in
+    // the runtime dir until the next shot
+    function releaseFrame(done) {
+        if (!frozen || aim.visible || freeze.running) return;
+        if (!done && (take.running || read.running)) return;
+        picker.unloadImage(frozenImg.source);
+        const path = frozen;
+        frozen = "";
+        Quickshell.execDetached(["rm", "-f", "--", path]);
+    }
+    function notify(body) {
+        Quickshell.execDetached(["notify-send", "-a", "Galaga", "Screenshot", body]);
     }
 
     // start: the mode the panel opens in (0 region, 1 window, 2 screen, 3 record)
@@ -68,9 +85,10 @@ Scope {
         // a mode shortcut while aiming switches mode; plain shot again captures
         if (aim.shown) {
             if (start !== undefined && start !== null) { mode = Math.max(0, Math.min(start, modeList.length - 1)); drag = Qt.rect(0, 0, 0, 0); return; }
-            return root.fire(); // Print/Super+Shift+S again while aiming captures (the bind eats the key)
+            return root.fire(true); // Print/Super+Shift+S again while aiming captures (the bind eats the key)
         }
         if (freeze.running) { startMode = Math.max(0, Math.min(start ?? 0, modeList.length - 1)); return; } // mode pick during the freeze
+        if (take.running || read.running || last.running || editor.busy) return; // a capture is still finishing
         if (aim.visible) return; // fading out after Esc -- not a capture
         wasActive = true;
         startMode = Math.max(0, Math.min(start ?? 0, modeList.length - 1));
@@ -78,26 +96,33 @@ Scope {
         const mon = Hyprland.focusedMonitor;
         scr = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
         Hyprland.refreshToplevels();
+        root.releaseFrame();
         picker.unloadImage(frozenImg.source); // the canvas holds the frame in memory until we unload it
-        freeze.next = `${run}/galaga-frozen-${Date.now()}.ppm`; // ponytail: ppm without compression -- grim 90 ms vs 450 for png
-        freeze.exec(["sh", "-c", 'rm -f "$3"/galaga-frozen-*; grim -t ppm -o "$1" "$2" && echo ok', "sh", scr.name, freeze.next, run]);
+        // mktemp: unpredictable name, 0600 -- the frame is the whole desktop.
+        // ponytail: ppm without compression -- grim 90 ms vs 450 for png
+        freeze.exec(["sh", "-c", 'f=$(mktemp --suffix=.ppm "$2/galaga-frozen-XXXXXX") || exit 1; '
+            + 'if grim -t ppm -o "$1" "$f"; then printf %s "$f"; else rm -f "$f"; exit 1; fi',
+            "sh", scr.name, run]);
     }
     function close() { aim.shown = false; }
     // edit the newest shot on disk, any time -- not only from the card in its two seconds
     function editLast() {
-        if (aim.visible) return;
+        if (aim.visible || freeze.running || take.running || read.running || editor.busy) return;
         wasActive = true;
         last.exec(["sh", "-c", 'd="$(xdg-user-dir PICTURES)/shots"; ls -t "$d"/shot-*.png 2>/dev/null | head -1']);
     }
 
-    function fire() {
+    // explicit: Enter or the shot key again -- the only way record with no
+    // drag means the full screen. A stray click never captures everything
+    function fire(explicit) {
         if (!aim.shown) return; // Esc already cancelled: a late release/press captures nothing
+        if (freeze.running || take.running || read.running) return;
+        if (frozenImg.status !== Image.Ready) return; // the frame is not decoded yet
         // clamp to the stage: a drag past the edge or a half-off-screen window must not hand
         // negative/zero geometry to the croppers (PIL would pad with invented black pixels)
-        const x0 = Math.max(0, sel.x), y0 = Math.max(0, sel.y);
-        const x1 = Math.min(stage.width, sel.x + sel.width), y1 = Math.min(stage.height, sel.y + sel.height);
-        const r = sel.width > 2 && sel.height > 2 && x1 > x0 && y1 > y0
-            ? Qt.rect(x0, y0, x1 - x0, y1 - y0) : Qt.rect(0, 0, stage.width, stage.height);
+        const picked = Selection.resolve(mode, !!explicit, sel, stage.width, stage.height);
+        if (!picked) return; // stay aiming: no selection is not a full-screen shot
+        const r = Qt.rect(picked.x, picked.y, picked.width, picked.height);
         const full = r.width === stage.width && r.height === stage.height;
         const s = Theme.s, w = Math.round(r.width * s), h = Math.round(r.height * s);
         const x = Math.round(scr.x + r.x * s), y = Math.round(scr.y + r.y * s);
@@ -111,8 +136,11 @@ Scope {
         if (shotRec) {
             if (!Sys.startRecording(delays[delay], full ? ["-w", scr.name] : ["-w", "region", "-region", `${w}x${h}+${x}+${y}`])) {
                 shotRec = false; // already recording: no red flash for a start that never happened
+                Qt.callLater(root.releaseFrame);
+                root.checkDone();
                 return;
             }
+            Qt.callLater(root.releaseFrame);
             return fx.restart();
         }
         // without a timer we cut the frozen frame -- what you saw is what you shot; with a timer we capture the live screen
@@ -134,25 +162,31 @@ Scope {
             shot = "";
             shotText = "";
             shotKind = modes[mode];
-            read.exec(["sh", "-c", cropChain + 'crop "$1" "$2" "$3" "$4" "$5" "$6" && { if [ "$7" = text ]; then tesseract "$2" stdout 2>/dev/null; else zbarimg --quiet "$2" 2>/dev/null | sed \'s/^[^:]*://\'; fi; } | head -c 2000',
-                "sh", frozen, `${run}/galaga-shot-read.png`, String(cx), String(cy), String(cw), String(ch), modes[mode]]);
+            read.exec(["sh", "-c", cropChain + 'f=$(mktemp --suffix=.png "$2/galaga-shot-read-XXXXXX") || exit 3; '
+                + 'if ! crop "$1" "$f" "$3" "$4" "$5" "$6"; then rm -f "$f"; exit 3; fi; '
+                + '{ if [ "$7" = text ]; then tesseract "$f" stdout 2>/dev/null; else zbarimg --quiet "$f" 2>/dev/null | sed \'s/^[^:]*://\'; fi; } | head -c 2000; rm -f "$f"',
+                "sh", frozen, run, String(cx), String(cy), String(cw), String(ch), modes[mode]]);
             return;
         }
         shotKind = "";
-        take.exec(["sh", "-c", cropChain + 'd="$(xdg-user-dir PICTURES)/shots"; mkdir -p "$d"; f="$d/shot-$(date +%F_%H-%M-%S).png"; '
+        shotCopied = true;
+        // mktemp suffix: two shots in the same second get two files, and the
+        // name is not guessable in advance. A wl-copy failure still reports
+        // the saved file (saved<TAB>path) instead of failing the whole take
+        take.exec(["sh", "-c", cropChain + 'd="$(xdg-user-dir PICTURES)/shots"; mkdir -p "$d" || exit 1; '
+            + 'f=$(mktemp --suffix=.png "$d/shot-$(date +%F_%H-%M-%S)-XXXXXX") || exit 1; '
             + 'if [ "$1" = 0 ]; then crop "$2" "$f" "$3" "$4" "$5" "$6" || { rm -f "$f"; sleep 0.15; timeout 10 grim -g "$7" "$f" 2>/dev/null || rm -f "$f"; }; '
             + 'else sleep "$1"; timeout 10 grim -g "$7" "$f" || rm -f "$f"; fi; '
-            + '[ -s "$f" ] && wl-copy -t image/png < "$f" && printf \'%s\' "$f"',
+            + 'if [ -s "$f" ]; then if wl-copy -t image/png < "$f"; then printf "copied\t%s" "$f"; else printf "saved\t%s" "$f"; fi; else rm -f "$f"; exit 1; fi',
             "sh", String(delays[delay]), frozen, String(cx), String(cy), String(cw), String(ch), `${x},${y} ${w}x${h}`]);
     }
 
     Process {
         id: freeze
-        property string next
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text.trim()) { root.checkDone(); return; }
-                root.frozen = freeze.next; // only now: the file is fully written
+                if (!text.trim()) { root.notify("Could not capture this screen"); root.checkDone(); return; }
+                root.frozen = text.trim(); // only now: the file is fully written
                 root.mode = Math.max(0, Math.min(root.startMode, root.modeList.length - 1));
                 root.drag = Qt.rect(0, 0, 0, 0);
                 const s = Theme.s;
@@ -171,8 +205,11 @@ Scope {
         id: take
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text) { root.checkDone(); return; } // empty -- the shot failed, and failure stays silent
-                root.shot = text;
+                const tab = text.indexOf("\t");
+                if (tab < 0) { root.notify("Could not save the screenshot"); root.releaseFrame(true); root.checkDone(); return; }
+                root.shotCopied = text.slice(0, tab) === "copied";
+                root.shot = text.slice(tab + 1);
+                root.releaseFrame(true);
                 Sounds.play("shot");
                 fx.restart();
             }
@@ -180,15 +217,25 @@ Scope {
     }
     Process {
         id: read
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.shotText = text.replace(/\s+$/, "");
-                if (root.shotText) {
-                    Quickshell.execDetached(["wl-copy", root.shotText]); // argv, not a shell line: the text is data
-                    Sounds.play("shot"); // read something -- a capture like any other; nothing read -- silent
-                }
-                fx.restart();
+        property int code: 0
+        property bool exited: false
+        property bool streamed: false
+        property string out: ""
+        onStarted: { code = 0; exited = false; streamed = false; out = ""; }
+        onExited: c => { code = c; exited = true; finish(); }
+        function finish() {
+            if (!exited || !streamed) return;
+            if (code === 3) { root.notify("Could not capture this screen"); root.releaseFrame(true); root.checkDone(); return; }
+            root.shotText = out.replace(/\s+$/, "");
+            root.releaseFrame(true);
+            if (root.shotText) {
+                Quickshell.execDetached(["wl-copy", root.shotText]); // argv, not a shell line: the text is data
+                Sounds.play("shot"); // read something -- a capture like any other; nothing read -- silent
             }
+            fx.restart();
+        }
+        stdout: StdioCollector {
+            onStreamFinished: { read.out = text; read.streamed = true; read.finish(); }
         }
     }
 
@@ -234,7 +281,7 @@ Scope {
             focus: true
             Keys.onPressed: e => {
                 if (e.key === Qt.Key_Escape) root.close();
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Print) root.fire();
+                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Print) root.fire(true);
                 else if (e.key === Qt.Key_Space) root.mode = 1;
                 else if (e.key === Qt.Key_Tab) root.mode = (root.mode + 1) % root.modeList.length;
                 else if (e.key === Qt.Key_Backtab) root.mode = (root.mode + root.modeList.length - 1) % root.modeList.length;
@@ -247,6 +294,7 @@ Scope {
                 id: frozenImg
                 anchors.fill: parent
                 source: root.frozen ? "file://" + root.frozen : "" // cache shared with the magnifier and eyedropper: the frame is decoded once, not three times
+                onStatusChanged: if (status === Image.Error && aim.shown) { root.notify("Could not capture this screen"); root.close(); }
             }
 
             // everything outside the frame dims; while there is no frame -- dims slightly
@@ -539,7 +587,7 @@ Scope {
                         x: 8
                         px: 10
                         color: Theme.mute
-                        text: root.shot ? "copied · click to edit"
+                        text: root.shot ? (root.shotCopied ? "copied · click to edit" : "saved · click to edit")
                             : root.shotKind === "qr" && root.shotLink ? "copied · click to open"
                             : root.shotText ? "copied to clipboard" : "nothing was copied"
                     }

@@ -356,7 +356,12 @@ ported here change by change; every ported commit names its author in a `Co-auth
   the monitor toggle — external outputs on and off in settings -> displays,
   with a timed revert. The rest of that commit (a personal vpn wrapper and
   local tweaks) was not taken.
-- [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
+- [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle,
+  and the screenshot refinement — a tiny or empty selection captures
+  nothing instead of the full screen, the frozen frame is an unpredictable
+  temporary file deleted as soon as the shot is done, same-second shots
+  get separate files, failures say so, and a clipboard failure still
+  keeps the saved shot.
 - **Ezzat**: the webcam
   mirror — a floating self-view from quick settings or Super+Ctrl+M,
   closed by default and unloaded on close so the camera is released;
