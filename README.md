@@ -293,7 +293,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
   tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section
-  hides, the quick settings outputs list, the lock keyboard-focus recovery after
+  hides, the quick settings outputs list, the press-to-open launcher global, the lock keyboard-focus recovery after
   suspend/wake, the guard that keeps rice and the theme from replacing foreign symlinks.
 - [**manish0467**](https://github.com/manish0467): co-author of the foreign-symlink guard.
 - [**rawnullbyte**](https://github.com/rawnullbyte): the DDC backlight section and

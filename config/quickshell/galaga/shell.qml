@@ -443,6 +443,13 @@ ShellRoot {
         description: "launcher (tap Super)"
         onPressed: { shell.closeTray(); launcher.toggle(); }
     }
+    // press-to-open alias for a user.lua bind (Super+Space is the deck, Super+grave the exposé):
+    // bind it with hl.dsp.global("shell:launcherOpen") if a direct key is wanted
+    Shortcut {
+        name: "launcherOpen"
+        description: "launcher on press, no tap logic"
+        onPressed: { shell.closeTray(); launcher.toggle(); }
+    }
     // Super+Space (altar in demonshot) -- deck, bottom dashboard: the launcher is already on tapping Super
     Shortcut { name: "altar"; description: "deck: bottom dashboard"; onPressed: deck.toggle() }
     Shortcut { name: "desktops"; description: "desktops overview"; onPressed: shell.desktopsOpen && desktopsL.item ? desktopsL.item.toggle() : (shell.desktopsOpen = true) }
