@@ -101,10 +101,11 @@ PanelWindow {
         pinNotes();
         if (it.tracked) it.dismiss();
     }
-    // Brightness then changes this very monitor (Sys.panelMon); on an external one a fresh DDC value is
+    // Brightness then changes this very monitor (Sys.panelMon, from the panel's own
+    // screen, not focus -- a bar click on an unfocused monitor aims it there); on an external one a fresh DDC value is
     // asked for only once the open has settled, so the panel never waits on ddcutil (see Backlight)
     onPickChanged: if (pick !== "") bodyScroll.contentY = 0 // opening a list goes to its top; closing keeps the reader where they were
-    onOpenChanged: if (open) { entered = pointerHere; noteSel = -1; noteSelItem = null; Sys.panelMon = Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) { Sounds.play("pop"); panel.forceActiveFocus(); } } else { entered = false; pick = ""; noteSel = -1; noteSelItem = null; bodyScroll.contentY = 0; }
+    onOpenChanged: if (open) { entered = pointerHere; noteSel = -1; noteSelItem = null; Sys.panelMon = root.screen?.name ?? Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) { Sounds.play("pop"); panel.forceActiveFocus(); } } else { entered = false; pick = ""; noteSel = -1; noteSelItem = null; bodyScroll.contentY = 0; }
     // cursor 500 ms outside the panel and the Hot strip -- close. seen: Hyprland does not report the cursor to a fresh surface until the mouse moves --
     // until the first movement it is unknown where it is, and the panel waits (otherwise with a still cursor it would open and immediately close)
     Timer { interval: 500; running: root.open && root.peeked && root.entered && !keep.hovered && !edge.hovered && !root.dragging && !root.typing; onTriggered: root.close() }

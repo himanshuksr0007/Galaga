@@ -98,12 +98,14 @@ ShellRoot {
         bar.togglePowerCard(anchor);
     }
     function toggleQuick(screen) {
-        if (!quick.open) quick.screen = screen;
+        // a null screen never replaces the panel's: opening on an
+        // arbitrary output is worse than opening where it last was
+        if (!quick.open && screen) quick.screen = screen;
         quick.toggle();
     }
     function focusedScreen() {
         const name = Hyprland.focusedMonitor?.name;
-        return Quickshell.screens.find(screen => screen.name === name) ?? null;
+        return Quickshell.screens.find(screen => screen.name === name) ?? Quickshell.screens[0] ?? null;
     }
     SoundMenu { id: soundMenu; onSettingsRequested: shell.openSettings("sound") }
     BtMenu { id: btMenu; onSettingsRequested: shell.openSettings("bt") }
@@ -402,7 +404,14 @@ ShellRoot {
     // a screen was plugged in -- its scale and refresh come from settings -> displays (Rules.store.outs)
     Connections {
         target: Quickshell
-        function onScreensChanged() { Rules.monitor(true); }
+        function onScreensChanged() {
+            Rules.monitor(true);
+            // the panel's screen went away while it was open (lid close,
+            // dock unplug): close it rather than leave it mapped nowhere.
+            // By name -- the screens list is rebuilt, objects are not stable
+            if (quick.open && quick.screen && !Quickshell.screens.some(s => s.name === quick.screen.name))
+                quick.close();
+        }
     }
     Connections {
         target: Theme

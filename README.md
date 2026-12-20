@@ -301,7 +301,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
   tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section
   hides, the Claude Code session dots in the bar, the quick settings outputs list, the press-to-open launcher global, the lock keyboard-focus recovery after
-  suspend/wake, the guard that keeps rice and the theme from replacing foreign symlinks.
+  suspend/wake, the guard that keeps rice and the theme from replacing foreign symlinks, and
+  the Quick panel living on the focused screen (hardened here for a screen
+  going away while it is open).
 - [**manish0467**](https://github.com/manish0467): co-author of the foreign-symlink guard.
 - [**rawnullbyte**](https://github.com/rawnullbyte): the DDC backlight section and
   its serialized writes, ported through AMM021's repo.
