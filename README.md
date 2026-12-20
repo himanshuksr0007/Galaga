@@ -295,7 +295,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
   tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section
-  hides, the quick settings outputs list, the press-to-open launcher global, the lock keyboard-focus recovery after
+  hides, the Claude Code session dots in the bar, the quick settings outputs list, the press-to-open launcher global, the lock keyboard-focus recovery after
   suspend/wake, the guard that keeps rice and the theme from replacing foreign symlinks.
 - [**manish0467**](https://github.com/manish0467): co-author of the foreign-symlink guard.
 - [**rawnullbyte**](https://github.com/rawnullbyte): the DDC backlight section and
@@ -310,6 +310,22 @@ ported here change by change; every ported commit names its author in a `Co-auth
   with started/saved/failed notices and a cancelled region pick staying silent.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
+
+The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at
+`~/.config/quickshell/galaga/services/sessions.py` (merge into any hooks you already
+have; without them the dots simply never appear):
+
+```json
+{ "hooks": {
+  "SessionStart": [{ "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }],
+  "SessionEnd": [{ "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }],
+  "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }],
+  "PostToolUse": [{ "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }],
+  "Stop": [{ "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }],
+  "PreToolUse": [{ "matcher": "AskUserQuestion|ExitPlanMode", "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }],
+  "Notification": [{ "matcher": "permission_prompt|elicitation_dialog", "hooks": [{ "type": "command", "command": "python3 -I ~/.config/quickshell/galaga/services/sessions.py", "async": true }] }]
+} }
+```
 
 The Vesktop theme stands on [refact0r's midnight](https://github.com/refact0r/midnight-discord)
 (MIT), and the LocalSend Nautilus extension follows Omarchy's (MIT). The five welcome

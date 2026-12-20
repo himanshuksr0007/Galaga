@@ -197,7 +197,19 @@ Singleton {
 
     readonly property string riceState: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/rice"
     // as in Rules: apply() at startup must see galaga.json, not the defaults
-    Component.onCompleted: stateFile.waitForJob()
+    Component.onCompleted: {
+        stateFile.waitForJob();
+        // one-time: saved tray orders from before the agents dot gain it (invisible
+        // without sessions); after this, removing it in settings sticks
+        if (!st.barAgentsSeen) {
+            if (Array.isArray(st.bar) && !st.bar.includes("agents")) {
+                const at = st.bar.indexOf("battery") >= 0 ? st.bar.indexOf("battery")
+                    : st.bar.indexOf("power") >= 0 ? st.bar.indexOf("power") : st.bar.length;
+                st.bar = [...st.bar.slice(0, at), "agents", ...st.bar.slice(at)];
+            }
+            st.barAgentsSeen = true;
+        }
+    }
 
     FileView {
         id: stateFile
@@ -286,9 +298,10 @@ Singleton {
             property string lockWall: ""     // the lock's own wallpaper: the copy in the state dir; "" -- the desktop wallpaper (settings -> lock)
             property int lockClock: 0        // the lock's clock: 0 matrix, 1 stacked, 2 analogue (settings -> lock)
             property var deck: ["clock", "weather", "perf", "net", "media", "min"] // its sections in order, see decks
-            property var bar: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "mode", "power"] // bar tray from top to bottom, see bars
+            property var bar: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "agents", "battery", "mode", "power"] // bar tray from top to bottom, see bars
             // Drop the retired keyboard indicator from saved tray orders.
             onBarChanged: if (Array.isArray(bar) && bar.includes("layout")) bar = bar.filter(id => id !== "layout")
+            property bool barAgentsSeen: false // agents was offered to the tray once (see onCompleted)
             property bool barTitle: true   // window title stacked in the bar
             property string barAt: "left"  // left or top; the calendar, the battery card, home, the island and the Galaga flash follow the bar
             // recording (quick/Rec, Sys.recArgs)
@@ -313,7 +326,7 @@ Singleton {
     // deck sections
     readonly property var decks: ["clock", "weather", "perf", "net", "media", "min"]
     // bar tray
-    readonly property var bars: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "power", "cat"]
+    readonly property var bars: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "power", "cat", "agents"]
 
     // ---- the look of everything outside the shell. Called only by shell.qml: at startup and on theme change ----
     // hypr inherits from demonshot: monitor, input, idle, night light and motion are set by its Rules (shell.qml), animations -- from the

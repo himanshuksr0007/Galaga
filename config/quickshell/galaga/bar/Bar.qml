@@ -171,6 +171,7 @@ PanelWindow {
                         readonly property bool barAction: !reserved && modelData !== "power" && modelData !== "focus"
                         sourceComponent: reserved ? modeGap : root.parts[modelData] ?? null
                         visible: !!sourceComponent && (modelData !== "battery" || root.bat.isLaptopBattery) && (modelData !== "focus" || Theme.state.featFocus)
+                            && (modelData !== "agents" || Sessions.list.length > 0)
                         // the glyphs are small and the tray's spacing leaves 20 px of dead
                         // space between them: the hit area grows 10 px into the gap on
                         // every side, so neighbouring areas meet at the gap's middle and
@@ -191,6 +192,7 @@ PanelWindow {
                                 case "sound": root.soundClicked(root.popoverOrigin(part)); break;
                                 case "bluetooth": root.btClicked(root.popoverOrigin(part)); break;
                                 case "wifi": root.wifiClicked(root.popoverOrigin(part)); break;
+                                case "agents": Sessions.ack(); break;
                                 default: root.trayClicked();
                                 }
                             }
@@ -201,7 +203,7 @@ PanelWindow {
         }
     }
 
-    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC })
+    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC })
     Component {
         id: trayAppsC
         Icon {
@@ -216,6 +218,30 @@ PanelWindow {
             Keys.onReturnPressed: root.trayAppsClicked(parent)
             Keys.onEnterPressed: root.trayAppsClicked(parent)
             Keys.onSpacePressed: root.trayAppsClicked(parent)
+        }
+    }
+    // Claude Code sessions (services/Sessions): a dot per session, waiting first --
+    // grey working, unlit idle, breathing red when one finished unseen or waits on
+    // an answer. No sessions, no part at all; a click marks finished ones seen
+    Component {
+        id: agentsC
+        Pile {
+            spacing: 6
+            Repeater {
+                model: Sessions.list.slice(0, 5)
+                Rectangle {
+                    required property var modelData
+                    readonly property bool needs: Sessions.needs(modelData)
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: needs ? Theme.red : modelData.state === "working" ? Theme.grey : Theme.s3
+                    // breathing on a timer, not an animation: the bar must not redraw at vsync for a dot
+                    property real phase: 0
+                    opacity: needs && !Theme.perfLite ? 0.675 + 0.325 * Math.cos(phase * Math.PI / 0.9) : 1
+                    Timer { running: parent.needs && !Theme.perfLite; interval: 50; repeat: true; onTriggered: parent.phase = (parent.phase + 0.05) % 1.8; onRunningChanged: parent.phase = 0 }
+                }
+            }
         }
     }
     // RunCat: the busier the cpu, the faster it runs (250 ms a frame idle, 50 at full load). cpu is polled

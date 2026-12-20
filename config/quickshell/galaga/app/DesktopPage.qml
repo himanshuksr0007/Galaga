@@ -37,7 +37,7 @@ Item {
         battery: "\u{F0079}", buds: "\u{F02CB}", player: "\u{F040A}", system: "\u{F0128}", cat: "\u{F011B}", cava: "\u{F0EA2}",
         clock: "\u{F0150}", perf: "\u{F04C5}", net: "\u{F05A9}", media: "\u{F075A}",
         wifi: "\u{F05A9}", bluetooth: "\u{F00AF}", sound: "\u{F057E}", notes: "\u{F009A}", focus: "\u{F13AB}",
-        power: "\u{F0425}", trayApps: "\u{F0143}"
+        power: "\u{F0425}", trayApps: "\u{F0143}", agents: "\u{F06A9}"
     })
     // round home widgets, the rest -- a square
     readonly property var rounds: ["weather", "cpu", "ram", "gpu", "disk", "battery", "buds", "cava"]
