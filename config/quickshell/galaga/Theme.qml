@@ -283,6 +283,9 @@ Singleton {
             property var wsNames: ({})         // desktop id (as string) -> name; missing -- just the number
             property var wsWalls: ({})         // desktop id (as string) -> wallpaper path; missing/"" -- the global wall above
             property bool featLiveText: false
+            property bool featDev: false     // git piece + launcher dev mode (services/Dev); off -- no repo scan, no focus probing
+            property string devEditor: ""    // dev editor pick: "" auto, a command name, or "terminal" (settings -> features)
+            property string devLast: ""      // last project opened from dev mode; it sorts first there
             property bool featShot: true       // shot: grab text (OCR) and scan QR modes (shot/Shot.qml)
             property bool featGameAuto: true   // a fullscreen game turns on game mode (+ dnd) by itself (services/Game.qml)
             property bool snap: true       // windows-style snapping (services/Snap): super+arrows snap, super+z opens the layouts
@@ -335,7 +338,7 @@ Singleton {
     // deck sections
     readonly property var decks: ["clock", "weather", "perf", "net", "media", "min"]
     // bar tray
-    readonly property var bars: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "power", "cat", "agents", "music"]
+    readonly property var bars: ["trayApps", "wifi", "bluetooth", "sound", "notes", "focus", "battery", "power", "cat", "agents", "music", "git"]
 
     // ---- the look of everything outside the shell. Called only by shell.qml: at startup and on theme change ----
     // hypr inherits from demonshot: monitor, input, idle, night light and motion are set by its Rules (shell.qml), animations -- from the

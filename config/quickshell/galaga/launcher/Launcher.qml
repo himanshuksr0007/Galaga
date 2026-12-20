@@ -19,7 +19,7 @@ PanelWindow {
 
     property int mode: 0
     property int sel: 0
-    readonly property var modes: ["apps", "run", "windows", "calc", "style", "tray"]
+    readonly property var modes: Theme.state.featDev ? ["apps", "run", "windows", "calc", "style", "tray", "dev"] : ["apps", "run", "windows", "calc", "style", "tray"]
     readonly property string query: input.text
     property var uses: ({}) // app id -> how many times opened
 
@@ -200,6 +200,9 @@ PanelWindow {
         else if (mode === 3) b = [];
         else if (mode === 2) b = [{ head: "windows", sub: String(wins.length), items: filter(wins, q) }];
         else if (mode === 5) b = [{ head: "tray", sub: String(tray.length), items: filter(tray, q) }];
+        else if (mode === 6) b = [{ head: "projects", sub: String(Dev.repos.length), items: filter(Dev.reposSorted.map(r => ({
+            name: r.name, glyph: "\u{F02A2}", extra: r.path.toLowerCase(), run: () => Dev.open(r.path)
+        })), q) }];
         else if (q) {
             const r = filter(apps, q);
             b = [{ head: "results", sub: String(r.length), items: r }];
@@ -309,10 +312,14 @@ PanelWindow {
         if (mode === 3 && query.trim()) { calcOut = ""; calcT.restart(); }
         else { calcT.stop(); calcOut = ""; }
     }
-    onModeChanged: { sel = 0; flick.contentY = 0; menuOpen = false; computeSmart(); if (mode === 3) queryChanged(); modeFx.restart(); }
+    onModeChanged: { if (mode === 6) Dev.scan(); sel = 0; flick.contentY = 0; menuOpen = false; computeSmart(); if (mode === 3) queryChanged(); modeFx.restart(); }
     // list shrank without a new query (a window closed in windows) -- cursor past the end, cur empty
     onFlatChanged: sel = Math.max(0, Math.min(sel, flat.length - 1))
 
+    Connections {
+        target: Theme.state
+        function onFeatDevChanged() { if (!Theme.state.featDev && root.mode === 6) root.mode = 0; }
+    }
     onVisibleChanged: if (visible) input.forceActiveFocus()
 
     visible: t > 0
@@ -372,7 +379,7 @@ PanelWindow {
                     Text {
                         visible: !input.text
                         x: 6
-                        text: ["Search apps, files, commands", "Run a command", "Find a window", "2 + 2, 20 usd to eur…", "Colour from nothing, the wallpaper or a palette", "Apps running in the background"][root.mode]
+                        text: ["Search apps, files, commands", "Run a command", "Find a window", "2 + 2, 20 usd to eur…", "Colour from nothing, the wallpaper or a palette", "Apps running in the background", "Git projects"][root.mode]
                         font: input.font
                         color: Theme.mute
                     }

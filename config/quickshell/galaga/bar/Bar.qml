@@ -259,11 +259,12 @@ PanelWindow {
                         required property string modelData
                         // Keep the old slot dimensions so saved layouts keep their spacing.
                         readonly property bool reserved: modelData === "mode"
-                        readonly property bool barAction: !reserved && modelData !== "power" && modelData !== "focus"
+                        readonly property bool barAction: !reserved && modelData !== "power" && modelData !== "focus" && modelData !== "git"
                         sourceComponent: reserved ? modeGap : root.parts[modelData] ?? null
                         visible: !!sourceComponent && (modelData !== "battery" || root.bat.isLaptopBattery) && (modelData !== "focus" || Theme.state.featFocus)
                             && (modelData !== "agents" || Sessions.list.length > 0)
                             && (modelData !== "music" || !!Media.player)
+                            && (modelData !== "git" || (Theme.state.featDev && Dev.repo !== ""))
                         // the glyphs are small and the tray's spacing leaves 20 px of dead
                         // space between them: the hit area grows 10 px into the gap on
                         // every side, so neighbouring areas meet at the gap's middle and
@@ -296,7 +297,7 @@ PanelWindow {
         }
     }
 
-    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC, music: musicC })
+    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC, music: musicC, git: gitC })
     Component {
         id: trayAppsC
         Icon {
@@ -476,6 +477,55 @@ PanelWindow {
     Connections {
         target: Media
         function onPlayerChanged() { if (!Media.player) root.musOpen = false; }
+    }
+
+    // git: the focused window's repo (services/Dev) -- palette only, and
+    // only while the dev feature is on; hidden with no repo in focus.
+    // Grey clean, white dirty, red conflicts; hover -- the card. The top
+    // bar also shows the branch; at the side just the glyph and the count
+    Component {
+        id: gitC
+        Item {
+            id: gitw
+            implicitWidth: gitrow.implicitWidth
+            implicitHeight: gitrow.implicitHeight
+            HoverHandler { onHoveredChanged: { root.gitHot = hovered; root.peekG(gitw); } Component.onDestruction: root.gitHot = false }
+            Pile {
+                id: gitrow
+                anchors.centerIn: parent
+                spacing: 6
+                Icon {
+                    text: "\u{F02A2}"
+                    color: Dev.conflicts > 0 ? Theme.red : Dev.dirty ? Theme.fg : Theme.grey
+                }
+                Lb {
+                    visible: !root.vert && Dev.branch !== ""
+                    width: Math.min(96, implicitWidth)
+                    elide: Text.ElideRight
+                    text: Dev.branch
+                    px: 11
+                    color: Dev.dirty ? Theme.fg : Theme.grey
+                }
+                Lb {
+                    visible: Dev.changes > 0
+                    text: Dev.changes > 999 ? "999+" : Dev.changes
+                    px: 11
+                    color: Dev.conflicts > 0 ? Theme.red : Theme.fg
+                }
+            }
+        }
+    }
+    property bool gitHot: false
+    property point gitAt
+    property bool gitOpen: false
+    readonly property bool gitAny: gitHot || gpopHov.hovered
+    function peekG(it) { if (!gpop.visible) gitAt = it.mapToItem(pill, it.width, it.height); }
+    onGitAnyChanged: gitAny ? gitOpenT.restart() : gitCloseT.restart()
+    Timer { id: gitOpenT; interval: 180; onTriggered: if (root.gitAny) root.gitOpen = true }
+    Timer { id: gitCloseT; interval: 300; onTriggered: if (!root.gitAny) root.gitOpen = false }
+    Connections {
+        target: Dev
+        function onRepoChanged() { if (!Dev.repo) root.gitOpen = false; }
     }
 
     // focus: a ring that drains as the timer runs, the remaining time under it in Doto;
@@ -803,6 +853,117 @@ PanelWindow {
                 focus: true
                 Keys.onEscapePressed: root.musOpen = false
                 MusicCard { anchors.fill: parent; pac: true; active: root.musOpen; artSize: 150 }
+            }
+        }
+    }
+
+    // the git card: the focus card's anchoring. Fetch, editor and terminal
+    // are chips -- clicked, never hovered into running
+    PopupWindow {
+        id: gpop
+        property real t: root.gitOpen ? 1 : 0
+        Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+        visible: t > 0
+        anchor.item: pill
+        anchor.rect: root.vert ? Qt.rect(pill.width + 14, root.gitAt.y, 1, 1) : Qt.rect(root.gitAt.x, pill.height + 14, 1, 1)
+        anchor.edges: Edges.Top | Edges.Left
+        anchor.gravity: root.vert ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Left
+        implicitWidth: Math.ceil(400 * Theme.s)
+        implicitHeight: Math.ceil(gcard.height * Theme.s)
+        color: "transparent"
+
+        Stage {
+            Rectangle {
+                id: gcard
+                width: 400
+                height: gbody.height + 52
+                radius: Theme.corner(36)
+                color: Theme.s1
+                border { width: 1; color: Theme.s2 }
+                opacity: gpop.t
+                transform: Translate { x: root.vert ? -16 * (1 - gpop.t) : 0; y: root.vert ? 0 : -16 * (1 - gpop.t) }
+                HoverHandler { id: gpopHov }
+
+                Column {
+                    id: gbody
+                    x: 26
+                    y: 26
+                    width: parent.width - 52
+                    spacing: 14
+
+                    Row {
+                        spacing: 14
+                        Icon { text: "\u{F02A2}"; font.pixelSize: 30; color: Dev.conflicts > 0 ? Theme.red : Theme.fg }
+                        Column {
+                            spacing: 4
+                            Lb { width: 300; elide: Text.ElideRight; text: Dev.name; color: Theme.fg }
+                            Lb {
+                                width: 300
+                                elide: Text.ElideRight
+                                text: Dev.branch + (Dev.upstream ? ` · ${Dev.upstream}` : "")
+                            }
+                        }
+                    }
+                    Row {
+                        spacing: 26
+                        Column { spacing: 4; Lb { text: "ahead" } Num { text: String(Dev.ahead); font.pixelSize: 34 } }
+                        Column { spacing: 4; Lb { text: "behind" } Num { text: String(Dev.behind); font.pixelSize: 34 } }
+                        Column { spacing: 4; Lb { text: "staged" } Num { text: Dev.guarded ? "-" : String(Dev.staged); font.pixelSize: 34 } }
+                        Column { spacing: 4; Lb { text: "changed" } Num { text: Dev.guarded ? "-" : String(Dev.modified + Dev.untracked); font.pixelSize: 34 } }
+                    }
+                    Column {
+                        width: parent.width
+                        spacing: 6
+                        Lb { visible: Dev.guarded; text: "branch only"; px: 10 }
+                        Lb { visible: Dev.conflicts > 0; text: `${Dev.conflicts} conflicts`; color: Theme.red; px: 10 }
+                        Lb { visible: Dev.stash > 0; text: `${Dev.stash} stashed`; px: 10 }
+                        Lb {
+                            visible: Dev.subject !== ""
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: Dev.subject + (Dev.when ? ` · ${Dev.when}` : "")
+                            color: Theme.fg
+                            px: 10
+                        }
+                        Lb {
+                            visible: Dev.ci !== ""
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: `ci · ${Dev.ci === "ok" ? "passed" : Dev.ci === "fail" ? "failed" : Dev.ci === "run" ? "running" : "done"}${Dev.ciName ? ` · ${Dev.ciName}` : ""}`
+                            color: Dev.ci === "fail" ? Theme.red : Theme.grey
+                            px: 10
+                        }
+                    }
+                    Row {
+                        spacing: 10
+                        Rectangle {
+                            visible: Dev.editor !== ""
+                            width: openLb.implicitWidth + 36
+                            height: 40
+                            radius: 20
+                            color: Theme.fg
+                            Lb { id: openLb; anchors.centerIn: parent; text: `open in ${Dev.editor}`; color: Theme.ink }
+                            TapHandler { onTapped: Dev.open(Dev.repo) }
+                        }
+                        Rectangle {
+                            width: termLb.implicitWidth + 36
+                            height: 40
+                            radius: 20
+                            color: Theme.s2
+                            Lb { id: termLb; anchors.centerIn: parent; text: "terminal"; color: Theme.fg }
+                            TapHandler { onTapped: Dev.terminal(Dev.repo) }
+                        }
+                        Rectangle {
+                            width: fetchLb.implicitWidth + 36
+                            height: 40
+                            radius: 20
+                            color: Theme.s2
+                            opacity: Dev.fetching ? 0.5 : 1
+                            Lb { id: fetchLb; anchors.centerIn: parent; text: Dev.fetching ? "fetching" : "fetch"; color: Theme.fg }
+                            TapHandler { onTapped: Dev.fetch() }
+                        }
+                    }
+                }
             }
         }
     }

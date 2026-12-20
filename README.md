@@ -317,7 +317,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.
 - [**juanillo (juanitocaminante1989)**](https://github.com/juanitocaminante1989/glyph-rice):
   idle lock, screen-off and sleep times per power mode, and the wayland-drop respawn,
-  and the battery history chart (live watts, 1 h and 24 h) in settings -> battery.
+  and the battery history chart (live watts, 1 h and 24 h) in settings -> battery,
+  and the git piece with the launcher dev mode — off by default, and held
+  to his rule that a repo's own config never runs a command, clicked
+  actions included; the security piece from the same series was not taken.
 - [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
   [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
   with started/saved/failed notices and a cancelled region pick staying silent, and
