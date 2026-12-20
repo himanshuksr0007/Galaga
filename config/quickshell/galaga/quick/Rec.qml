@@ -6,7 +6,6 @@ import qs.components
 // They live in Theme.state, and the screenshot tool's recording takes them too (Sys.recArgs)
 Rectangle {
     id: root
-    signal touched // any click inside -- panel pinned
     signal start
 
     readonly property var st: Theme.state
@@ -92,7 +91,7 @@ Rectangle {
                     width: track.cell
                     height: track.height
                     Lb { anchors.centerIn: parent; px: 10; text: cell.modelData; color: ch.cur === cell.index ? Theme.ink : Theme.grey }
-                    TapHandler { onTapped: { root.touched(); ch.picked(cell.index); } }
+                    TapHandler { onTapped: { ch.picked(cell.index); } }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }

@@ -9,7 +9,6 @@ import qs.components
 Rectangle {
     id: root
     property string kind // "wifi" | "bt" | "" -- closed
-    signal touched       // any click inside -- panel pinned
 
     readonly property bool open: kind === "wifi" || kind === "bt"
     // what is shown: on close it stays while the card shrinks (below), or the list would empty at once
@@ -49,7 +48,6 @@ Rectangle {
     }
     // ponytail: enterprise (EAP) will not work here -- only psk; if needed -- nmcli in demonshot Settings
     function tap(o) {
-        touched();
         err = "";
         if (!isWifi) {
             if (o.pairing) return o.cancelPair();
@@ -110,7 +108,7 @@ Rectangle {
                     visible: !!root.err || !!root.ask
                     text: root.err || "cancel"
                     color: Theme.fg
-                    TapHandler { onTapped: { root.touched(); root.err = ""; root.ask = null; } }
+                    TapHandler { onTapped: { root.err = ""; root.ask = null; } }
                 }
             }
 
@@ -164,12 +162,13 @@ Rectangle {
                     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.tap(row.o) }
                     // right click on a saved one -- forget
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.touched(); if (row.o.known || row.o.paired) row.o.forget(); } }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (row.o.known || row.o.paired) row.o.forget(); } }
                     // no password or a wrong one -- NM asks for the secret: password row again
                     Connections {
                         target: root.isWifi ? row.o : null
                         ignoreUnknownSignals: true
                         function onConnectionFailed(r) {
+                            if (root.kind !== "wifi") return; // landed after the list/panel closed: no invisible password row
                             if (r === ConnectionFailReason.NoSecrets) root.ask = row.o;
                             else root.err = ConnectionFailReason.toString(r);
                         }
@@ -200,7 +199,7 @@ Rectangle {
                 }
                 Rectangle {
                     id: go
-                    function send() { root.touched(); root.ask.connectWithPsk(pw.text); pw.text = ""; root.ask = null; }
+                    function send() { root.ask.connectWithPsk(pw.text); pw.text = ""; root.ask = null; }
                     anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     width: 44
                     height: 44

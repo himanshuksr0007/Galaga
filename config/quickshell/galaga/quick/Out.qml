@@ -11,7 +11,6 @@ import qs.services
 // asks for the device's page instead of picking it
 Rectangle {
     id: root
-    signal touched // any click inside pins the panel
     signal inspect(var node)
     property bool inspectable: false
 
@@ -104,10 +103,10 @@ Rectangle {
                     height: 32
                     Icon { anchors.centerIn: parent; text: "\u{F0142}"; font.pixelSize: 18; color: Theme.grey }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { root.touched(); root.inspect(row.o); } }
+                    TapHandler { onTapped: { root.inspect(row.o); } }
                 }
                 HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { root.touched(); Eq.pick(row.o); } }
+                TapHandler { onTapped: { Eq.pick(row.o); } }
             }
         }
     }

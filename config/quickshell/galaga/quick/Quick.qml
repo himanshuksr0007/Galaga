@@ -19,12 +19,17 @@ PanelWindow {
     signal settingsRequested
 
     property bool open: false
-    // peeked -- opened by hovering the right edge (Hot): does not take the keyboard, cursor left the panel -- closes by itself
+    // peeked -- opened by hovering the right edge (Hot): does not take the keyboard, and clicking
+    // inside does not pin it -- cursor left the panel, it closes by itself. entered: the cursor
+    // actually arrived once, so a still cursor at the edge cannot open-and-close it
     property bool peeked: false
+    property bool entered: false
+    readonly property bool pointerHere: seen.hovered || keep.hovered || edge.hovered
+    readonly property bool dragging: briSl.dragging || volSl.dragging || bodyScroll.dragging
+    readonly property bool typing: root.open && root.pick === "wifi" && !!picker.ask // wi-fi password row is up: hold the panel, take the keyboard
+    onPointerHereChanged: if (open && pointerHere) entered = true
     function toggle() { peeked = false; open = !open; }
     function close() { open = false; }
-    // click inside -- panel pinned: then closes as usual (esc, outside), hover no longer decides
-    function pin() { peeked = false; }
     function peek() {
         if (open) return;
         peeked = true;
@@ -34,10 +39,11 @@ PanelWindow {
     property string pick: ""
     // Brightness then changes this very monitor (Sys.panelMon); on an external one a fresh DDC value is
     // asked for only once the open has settled, so the panel never waits on ddcutil (see Backlight)
-    onOpenChanged: if (open) { Sys.panelMon = Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) Sounds.play("pop"); } else pick = ""
+    onPickChanged: if (pick !== "") bodyScroll.contentY = 0 // opening a list goes to its top; closing keeps the reader where they were
+    onOpenChanged: if (open) { entered = pointerHere; Sys.panelMon = Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) Sounds.play("pop"); } else { entered = false; pick = ""; bodyScroll.contentY = 0; }
     // cursor 500 ms outside the panel and the Hot strip -- close. seen: Hyprland does not report the cursor to a fresh surface until the mouse moves --
     // until the first movement it is unknown where it is, and the panel waits (otherwise with a still cursor it would open and immediately close)
-    Timer { interval: 500; running: root.open && root.peeked && seen.hovered && !keep.hovered && !edge.hovered; onTriggered: root.close() }
+    Timer { interval: 500; running: root.open && root.peeked && root.entered && !keep.hovered && !edge.hovered && !root.dragging && !root.typing; onTriggered: root.close() }
 
     property real t: open ? 1 : 0
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
@@ -47,7 +53,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open && !peeked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: open && (!peeked || typing) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "galaga-quick"
 
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
@@ -77,8 +83,12 @@ PanelWindow {
             Rectangle {
                 id: panel
                 anchors { right: parent.right; rightMargin: 14 - 24 * (1 - root.t); bottom: parent.bottom; bottomMargin: 14 }
-                width: 470
-                height: col.height + 44
+                width: Math.min(470, stage.width - 28) // narrow/portrait second monitor: never overflow the edge
+                // clamped to the screen, header sticky: an over-tall body scrolls under it
+                // instead of pushing the clock off the top (the panel is bottom-anchored)
+                readonly property real maxH: Math.max(200, stage.height - 28)
+                readonly property real bodyMax: Math.max(0, maxH - 44 - header.height - 16)
+                height: Math.min(maxH, header.height + 16 + col.height + 44)
                 opacity: root.t
                 radius: Theme.corner(36)
                 color: Theme.s1
@@ -87,16 +97,12 @@ PanelWindow {
                 Keys.onEscapePressed: root.close()
                 MouseArea { anchors.fill: parent } // clicking the panel does not close it
 
-                Column {
-                    id: col
+                Item {
+                    id: header
                     x: 22
                     y: 22
                     width: parent.width - 44
-                    spacing: 16
-
-                    Item {
-                        width: parent.width
-                        height: 54
+                    height: 54
                         Row {
                             x: 6
                             anchors.verticalCenter: parent.verticalCenter
@@ -111,6 +117,23 @@ PanelWindow {
                             Round { icon: "\u{F0425}"; onClicked: { root.close(); root.powerRequested(); } }
                         }
                     }
+
+                Flickable {
+                    id: bodyScroll
+                    x: 22
+                    y: header.y + header.height + 16
+                    width: parent.width - 44
+                    height: Math.min(col.height, panel.bodyMax)
+                    contentWidth: width
+                    contentHeight: col.height
+                    clip: contentHeight > height
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: col
+                    width: parent.width
+                    spacing: 16
 
                     Row {
                         width: parent.width
@@ -139,12 +162,12 @@ PanelWindow {
                         id: picker
                         width: parent.width
                         kind: root.pick
-                        onTouched: root.pin()
-                        // ceiling: the screen minus the rest of the panel (the notifications
+                        // ceiling: the clamped body minus the rest of the column (the notifications
                         // below squeeze to nothing first) -- a long list of networks scrolls
                         // inside the picker instead of pushing the header off the top
-                        max: stage.height - 28 - 44 - 16
-                            - col.children.filter(c => c.visible && c !== picker).reduce((s, c) => s + c.height + col.spacing, 0)
+                        // notes excluded: they squeeze first (their height caps at bodyMax - y)
+                        max: Math.max(0, panel.bodyMax
+                            - col.children.filter(c => c.visible && c !== picker && c !== notes).reduce((s, c) => s + c.height + col.spacing, 0))
                     }
 
                     // Nothing / CMF earbuds (Sys.ear): name and charge, below them ANC -- cells like power modes
@@ -192,7 +215,7 @@ PanelWindow {
                                     width: anc.cell
                                     height: anc.height
                                     Lb { anchors.centerIn: parent; text: am.modelData[1]; color: anc.at === am.index ? Theme.ink : Theme.grey }
-                                    TapHandler { onTapped: { root.pin(); Sys.setAnc(am.modelData[0]); } }
+                                    TapHandler { onTapped: { Sys.setAnc(am.modelData[0]); } }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 }
                             }
@@ -208,16 +231,16 @@ PanelWindow {
                         Tile { icon: "\u{F001D}"; name: "airplane"; on: Sys.air; onClicked: Sys.toggleAir() }
                         Tile { icon: "\u{F0176}"; name: "caffeine"; on: Sys.caffeine; onClicked: Sys.caffeine = !Sys.caffeine }
                         Tile { icon: on ? "\u{F036C}" : "\u{F036D}"; name: "mic"; on: Sys.micOn; onClicked: Sys.toggleMic() }
-                        Tile { icon: "\u{F044A}"; name: "record"; on: Sys.rec; picked: root.pick === "rec"; onClicked: { root.close(); Sys.toggleRec(); } onMenu: root.pick = picked ? "" : "rec" }
+                        Tile { icon: "\u{F044A}"; name: "record"; on: Sys.rec; picked: root.pick === "rec"; onClicked: { if (!Sys.rec && Theme.state.recArea) root.close(); Sys.toggleRec(); } onMenu: root.pick = picked ? "" : "rec" }
                         Tile { icon: "\u{F0483}"; name: "vpn"; on: Sys.vpn; onClicked: Sys.toggleVpn() }
                         Tile { icon: "\u{F050E}"; name: "dark"; on: !Theme.light; onClicked: { Theme.state.themeMode = 0; Theme.setLight(!Theme.light); } }
                     }
 
-                    Rec { width: parent.width; open: root.pick === "rec"; onTouched: root.pin(); onStart: { root.close(); Sys.toggleRec(); } }
+                    Rec { width: parent.width; open: root.pick === "rec"; onStart: { if (!Sys.rec && Theme.state.recArea) root.close(); Sys.toggleRec(); } }
 
-                    Slider { icon: "\u{F00E0}"; visible: Sys.panelBriExternal ? Backlight.ddcOk : Sys.hasBri; value: Sys.panelBri; onMoved: v => Sys.setPanelBri(v) }
-                    Slider { icon: Sys.muted ? "\u{F075F}" : "\u{F057E}"; value: Sys.muted ? 0 : Sys.vol; onMoved: v => Sys.setVol(v); picked: root.pick === "out"; onMenu: root.pick = picked ? "" : "out" }
-                    Out { width: parent.width; open: root.pick === "out"; onTouched: root.pin() } // right-click the volume slider: the outputs
+                    Slider { id: briSl; icon: "\u{F00E0}"; visible: Sys.panelBriExternal ? Backlight.ddcOk : Sys.hasBri; value: Sys.panelBri; onMoved: v => Sys.setPanelBri(v) }
+                    Slider { id: volSl; icon: Sys.muted ? "\u{F075F}" : "\u{F057E}"; value: Sys.muted ? 0 : Sys.vol; onMoved: v => Sys.setVol(v); picked: root.pick === "out"; onMenu: root.pick = picked ? "" : "out" }
+                    Out { width: parent.width; open: root.pick === "out" } // right-click the volume slider: the outputs
 
                     // power mode, like caelestia: four cells, white fill slides to the selected one; ticks -- strength.
                     // battery saver -- also 60 Hz and no animations, blur or shadows (Rules.modes)
@@ -270,7 +293,7 @@ PanelWindow {
                                         }
                                         Lb { anchors.verticalCenter: parent.verticalCenter; text: Rules.modes[mc.index].short; color: mc.on ? Theme.ink : Theme.grey }
                                     }
-                                    TapHandler { onTapped: { root.pin(); Rules.setMode(mc.index); } }
+                                    TapHandler { onTapped: { Rules.setMode(mc.index); } }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 }
                             }
@@ -283,7 +306,7 @@ PanelWindow {
                             color: Rules.store.game ? Theme.fg : Theme.s2
                             Behavior on color { ColorAnimation { duration: Theme.t } }
                             Icon { anchors.centerIn: parent; text: "\u{F0297}"; font.pixelSize: 22; color: Rules.store.game ? Theme.ink : Theme.fg }
-                            TapHandler { onTapped: { root.pin(); Rules.store.game = !Rules.store.game; } }
+                            TapHandler { onTapped: { Rules.store.game = !Rules.store.game; } }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                         }
                     }
@@ -314,7 +337,7 @@ PanelWindow {
                             visible: Notes.list.length > 0
                             text: "clear all"
                             color: Theme.fg
-                            TapHandler { onTapped: { root.pin(); Notes.clear(); } }
+                            TapHandler { onTapped: { Notes.clear(); } }
                         }
                     }
 
@@ -322,7 +345,7 @@ PanelWindow {
                     ListView {
                         id: notes
                         width: parent.width
-                        height: Math.min(shown, stage.height - 28 - 44 - y)
+                        height: Math.max(0, Math.min(shown, panel.bodyMax - y))
                         // smooth -- by content (clear all, dismiss); the ceiling at once:
                         // a Picker or the player appearing above must not push the header off the top for 350 ms
                         property real shown: contentHeight
@@ -389,7 +412,6 @@ PanelWindow {
                             // this card -- then only through its own reference, and dismiss, only if still alive
                             TapHandler {
                                 onTapped: {
-                                    root.pin();
                                     const it = n;
                                     it.actions.find(a => a.identifier === "default")?.invoke();
                                     if (it.tracked) it.dismiss();
@@ -397,6 +419,7 @@ PanelWindow {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -418,7 +441,7 @@ PanelWindow {
         radius: 22
         color: Theme.s2
         Icon { anchors.centerIn: parent; text: parent.icon }
-        TapHandler { onTapped: { root.pin(); parent.clicked(); } }
+        TapHandler { onTapped: { parent.clicked(); } }
     }
     // pill: on -- white, black text. Right click -- list of networks/devices, the chevron shows whether it is open
     component Pill: Rectangle {
@@ -481,7 +504,6 @@ PanelWindow {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
-                root.pin();
                 if (mouse.button === Qt.RightButton)
                     pill.menu();
                 else
@@ -508,8 +530,8 @@ PanelWindow {
             color: tile.on ? Theme.fg : Theme.s2
             Behavior on color { ColorAnimation { duration: Theme.t } }
             Icon { anchors.centerIn: parent; text: tile.icon; font.pixelSize: 24; color: tile.on ? Theme.ink : Theme.fg }
-            TapHandler { onTapped: { root.pin(); tile.clicked(); } }
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.pin(); tile.menu(); } }
+            TapHandler { onTapped: { tile.clicked(); } }
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { tile.menu(); } }
         }
         Lb { anchors.horizontalCenter: parent.horizontalCenter; text: tile.name; px: 10; color: tile.picked ? Theme.fg : Theme.grey }
     }
@@ -522,6 +544,7 @@ PanelWindow {
         signal menu
         signal moved(real v)
         readonly property real shown: area.pressed ? area.v : value
+        readonly property bool dragging: area.pressed
         width: col.width
         height: 54
         radius: Theme.corner(27)
@@ -555,7 +578,7 @@ PanelWindow {
             color: Theme.s2
             Lb { id: val; anchors.centerIn: parent; text: Math.round(sl.shown * 100); color: sl.picked ? Theme.fg : Theme.grey }
         }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.pin(); sl.menu(); } }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { sl.menu(); } }
         MouseArea {
             id: area
             property real v
@@ -563,18 +586,15 @@ PanelWindow {
             anchors.fill: parent
             preventStealing: true
             function set(x) { v = Math.max(0, Math.min(1, x / width)); sl.moved(v); }
-            // pin on release: pressed in a hover-opened panel, the pin hands it the
-            // keyboard (None -> Exclusive), and Hyprland lets go of every mouse
-            // button when a layer takes it -- the first drag after a peek died
-            // right at the jump point
+            // no pin on release: a peeked panel never takes the keyboard (except for
+            // the password row), so Hyprland never drops the mouse buttons mid-drag
             onPressed: e => set(e.x)
             onPositionChanged: e => set(e.x)
-            onReleased: root.pin()
             // wheel: a notch is 5%, a touchpad (it has a gesture phase, a wheel
             // doesn't) four times slower, or a swipe is half the scale. Accumulate
             // to 2%: the touchpad's small steps would be eaten by the highlight
             // rounding, and each one would spawn brightnessctl. No pin: a scroll
-            // is not a click, an edge-opened panel closes itself. Direction is the
+            // is not a click, an edge-opened panel closes itself once the cursor leaves. Direction is the
             // fingers', like Qt's Slider: natural scroll (inverted) doesn't flip
             // it, right and away mean more
             onWheel: e => {
