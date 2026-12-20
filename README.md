@@ -335,7 +335,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**malievo**](https://github.com/malievo/glyph-rice): night light through
   hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented
   in-shell from the weather service's sunrise and sunset, since the source
-  fork's external schedule service is not in its repo.
+  fork's external schedule service is not in its repo, and the workspace app
+  icons in the bar (off by default, dimmed on inactive desks).
 
 The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at
 `~/.config/quickshell/galaga/services/sessions.py` (merge into any hooks you already

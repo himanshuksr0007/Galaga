@@ -310,6 +310,8 @@ Singleton {
             onBarChanged: if (Array.isArray(bar) && bar.includes("layout")) bar = bar.filter(id => id !== "layout")
             property bool barAgentsSeen: false // agents was offered to the tray once (see onCompleted)
             property bool barTitle: true   // window title stacked in the bar
+            property bool barWsApps: false // workspace dots become app icons (settings -> desktop & deck); off by default
+            property bool barWsMono: true  // inactive desks' icons desaturated and dimmed; only shown while barWsApps is on
             property string barAt: "left"  // left or top; the calendar, the battery card, home, the island and the Galaga flash follow the bar
             // recording (quick/Rec, Sys.recArgs)
             property int recArea: 0        // 0 whole monitor, 1 region (slurp)

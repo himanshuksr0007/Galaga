@@ -51,6 +51,34 @@ PanelWindow {
     // hyprland 0.56 with lua: dispatch accepts a lua expression
     function go(ws) { Hyprland.dispatch(`hl.dsp.focus({ workspace = "${ws}" })`); }
 
+    // workspace app icons (settings -> desktop & deck, off by default): an occupied
+    // desk shows its two most-recently-focused windows' icons plus a count badge
+    // past two; empty desks stay dots. A new window's class lags in lastIpcObject,
+    // so open/close/move re-reads the toplevels after a beat -- only while the
+    // setting is on; off, this is fully inert and the dots are untouched
+    function appIcon(cls) {
+        const e = DesktopEntries.heuristicLookup(cls) ?? DesktopEntries.byId(cls);
+        return Quickshell.iconPath(e?.icon || cls, "application-x-executable");
+    }
+    function wsWins(n) {
+        const out = [];
+        for (const t of Hyprland.toplevels.values) {
+            if ((t.workspace?.id ?? -1) !== n) continue;
+            const ipc = t.lastIpcObject ?? {};
+            out.push({ cls: ipc.class || ipc.initialClass || "application-x-executable", fh: ipc.focusHistoryID ?? 999 });
+        }
+        out.sort((a, b) => a.fh - b.fh);
+        return out.map(o => o.cls);
+    }
+    Timer { id: wsRefresh; interval: 80; onTriggered: Hyprland.refreshToplevels() }
+    Connections {
+        target: Hyprland
+        enabled: Theme.state.barWsApps
+        function onRawEvent(e) {
+            if (["openwindow", "closewindow", "movewindow", "movewindowv2"].includes(e.name)) wsRefresh.restart();
+        }
+    }
+
     function popoverOrigin(item) {
         if (vert) return null;
         return item.mapToItem(contentItem, 0, 0, item.width, item.height);
@@ -99,19 +127,81 @@ PanelWindow {
                 Repeater {
                     model: root.count
 
-                    Rectangle {
+                    Item {
+                        id: wsp
                         required property int index
                         readonly property int n: index + 1
-                        readonly property bool occ: (Hyprland.workspaces.values.find(w => w.id === n)?.toplevels.values.length ?? 0) > 0
+                        readonly property bool busy: (Hyprland.workspaces.values.find(w => w.id === n)?.toplevels.values.length ?? 0) > 0
+                        readonly property var wins: Theme.state.barWsApps ? root.wsWins(n) : []
+                        readonly property bool occ: wins.length > 0
                         readonly property bool on: root.active === n
+                        readonly property int shown: Math.min(2, wins.length)
                         property real len: on ? 28 : 8
-                        width: root.vert ? 8 : len
-                        height: root.vert ? len : 8
-                        radius: 4
-                        color: on ? Theme.fg : occ ? Theme.grey : Theme.s3
-                        Behavior on len { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
-                        Behavior on color { ColorAnimation { duration: Theme.t } }
-                        MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: root.go(parent.n) }
+                        width: occ ? (root.vert ? 20 : shown * 14 + (shown - 1) * 2 + 8) : (root.vert ? 8 : len)
+                        height: occ ? (root.vert ? shown * 14 + (shown - 1) * 2 + 8 : 20) : (root.vert ? len : 8)
+                        Behavior on width { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+                        Behavior on height { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+                        // the dot: empty desk, or icons off
+                        Rectangle {
+                            visible: !wsp.occ
+                            anchors.fill: parent
+                            radius: 4
+                            color: wsp.on ? Theme.fg : wsp.busy ? Theme.grey : Theme.s3
+                            Behavior on color { ColorAnimation { duration: Theme.t } }
+                        }
+                        // occupied desk: hover wash, active ring, icons along the bar
+                        Rectangle {
+                            visible: wsp.occ
+                            anchors.fill: parent
+                            radius: Theme.corner(6)
+                            color: Theme.s3
+                            opacity: wspHov.hovered ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Theme.t } }
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.corner(6)
+                            color: "transparent"
+                            border { width: 1.5; color: Theme.fg }
+                            opacity: wsp.occ && wsp.on ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Theme.t } }
+                        }
+                        Grid {
+                            visible: wsp.occ
+                            anchors.centerIn: parent
+                            columns: root.vert ? 1 : 99
+                            spacing: 2
+                            Repeater {
+                                model: wsp.wins.slice(0, wsp.shown)
+                                Image {
+                                    required property string modelData
+                                    width: 14
+                                    height: 14
+                                    sourceSize: Qt.size(28, 28)
+                                    source: root.appIcon(modelData)
+                                    // inactive desks dimmed and desaturated (mono setting);
+                                    // the layer is only paid for while it does something
+                                    layer.enabled: Theme.state.barWsMono && !wsp.on
+                                    layer.effect: MultiEffect { saturation: -1; brightness: -0.12 }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            visible: wsp.wins.length > 2
+                            anchors { right: parent.right; top: parent.top; rightMargin: -4; topMargin: -4 }
+                            width: 14
+                            height: 14
+                            radius: 7
+                            color: Theme.fg
+                            Lb {
+                                anchors.centerIn: parent
+                                text: wsp.wins.length > 9 ? "9+" : wsp.wins.length
+                                px: 8
+                                color: Theme.ink
+                            }
+                        }
+                        HoverHandler { id: wspHov }
+                        MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: root.go(wsp.n) }
                     }
                 }
             }

@@ -596,8 +596,22 @@ Item {
                         label: "window title"
                         sub: pg.barOnTop ? "left of the clock" : "above the clock"
                         on: Theme.state.barTitle
-                        divider: false
                         onFlip: want => Theme.state.barTitle = want
+                    }
+                    SetToggle {
+                        label: "workspace app icons"
+                        sub: "occupied desks show their windows instead of a dot"
+                        on: Theme.state.barWsApps
+                        divider: Theme.state.barWsApps
+                        onFlip: want => Theme.state.barWsApps = want
+                    }
+                    SetToggle {
+                        visible: Theme.state.barWsApps
+                        label: "dim inactive desks"
+                        sub: "their icons go grey until the desk is active"
+                        on: Theme.state.barWsMono
+                        divider: false
+                        onFlip: want => Theme.state.barWsMono = want
                     }
                 }
                 Lb { text: "tray"; px: 11; color: Theme.mute }
