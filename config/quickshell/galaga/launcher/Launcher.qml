@@ -222,7 +222,25 @@ PanelWindow {
     property real t: shown ? 1 : 0
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
 
+    // recent counts are written after the app starts, not before: the
+    // rebuild and the file write wait 150 ms, and launches inside that
+    // window accumulate in a map -- a single pending slot would drop the
+    // first count when a second app launches right behind it
+    property var pendingUses: ({})
+    Timer { id: usesSaveT; interval: 150; onTriggered: root.flushUses() }
+    function flushUses() {
+        usesSaveT.stop();
+        const ids = Object.keys(pendingUses);
+        if (!ids.length) return;
+        const next = Object.assign({}, uses);
+        for (const id of ids) next[id] = (next[id] ?? 0) + pendingUses[id];
+        pendingUses = ({});
+        uses = next;
+        usesFile.setText(JSON.stringify(uses));
+    }
+
     function open() {
+        flushUses(); // recent order is current before the grid reads it
         if (appsDirty) buildApps();
         menuOpen = false;
         focusT.stop(); // a window from the last opening doesn't steal this one's focus
@@ -257,12 +275,15 @@ PanelWindow {
         const it = cur;
         if (!it) return;
         if (it.keep) return it.run(); // style samples apply in place -- the launcher stays open
+        const id = it.id, run = it.run;
         close();
-        if (it.id) {
-            uses = Object.assign({}, uses, { [it.id]: (uses[it.id] ?? 0) + 1 });
-            usesFile.setText(JSON.stringify(uses));
+        run();
+        if (id) {
+            const next = Object.assign({}, pendingUses);
+            next[id] = (next[id] ?? 0) + 1;
+            pendingUses = next;
+            usesSaveT.restart();
         }
-        it.run();
     }
 
     FileView {
@@ -270,7 +291,10 @@ PanelWindow {
         path: Quickshell.statePath("launcher-uses.json")
         printErrors: false
         atomicWrites: true
-        onLoaded: try { root.uses = JSON.parse(text()); } catch (e) {}
+        onLoaded: try {
+            root.uses = JSON.parse(text());
+            if (Object.keys(root.pendingUses).length) usesSaveT.restart();
+        } catch (e) {}
     }
 
     property string calcOut: ""

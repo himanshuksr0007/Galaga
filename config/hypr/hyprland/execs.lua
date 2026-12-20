@@ -23,6 +23,18 @@ hl.on("hyprland.start", function()
     -- in a nested session the system daemons are already running outside
     if vars.nested then return end
 
+    -- hand the session environment to systemd --user and D-Bus, so apps
+    -- they activate come up Wayland like the ones Hyprland starts itself.
+    -- The values are env.lua's, fallbacks and all; after the nested guard,
+    -- so a debug session never overwrites the outer session's environment
+    hl.exec_cmd(
+        "dbus-update-activation-environment --systemd "
+        .. "WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP "
+        .. "QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM QT_WAYLAND_DISABLE_WINDOWDECORATION QT_AUTO_SCREEN_SCALE_FACTOR "
+        .. "GDK_BACKEND SDL_VIDEODRIVER CLUTTER_BACKEND ELECTRON_OZONE_PLATFORM_HINT "
+        .. "_JAVA_AWT_WM_NONREPARENTING XCURSOR_THEME XCURSOR_SIZE"
+    )
+
     -- Keyring and auth
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")

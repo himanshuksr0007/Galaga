@@ -314,7 +314,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
   and the recording notices on the Hyprland recording keybinds, and the
   floating toggle landing centred at a sane size, and keyboard
   navigation over the Quick notifications with boosted card scrolling, and
-  caffeine persisting across restarts with the idle listeners held off.
+  caffeine persisting across restarts with the idle listeners held off, the
+  launcher writing recent counts after the app starts, and the Wayland
+  environment handed to systemd and D-Bus at login.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yash-3933**](https://github.com/yash-3933): capture shortcuts that open the panel
   in screen, window or record mode.
