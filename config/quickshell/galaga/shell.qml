@@ -21,6 +21,7 @@ import "home"
 import "inspect"
 import "launcher"
 import "meter"
+import "mirror"
 import "power"
 import "quick"
 import "settings"
@@ -57,6 +58,28 @@ ShellRoot {
         id: quick
         onPowerRequested: shell.openPower()
         onSettingsRequested: shell.openSettings()
+        onMirrorRequested: shell.toggleMirror()
+    }
+    // the mirror loads only while open and unloads on close: the camera
+    // device is released and no camera code stays resident. A missing
+    // QtMultimedia backend leaves the frame on its message, never a
+    // broken shell -- and nothing ever reopens it by itself
+    property bool mirrorOpen: false
+    LazyLoader {
+        active: Theme.state.featMirror && shell.mirrorOpen
+        Mirror {
+            Component.onCompleted: open()
+            onDismissed: shell.mirrorOpen = false
+        }
+    }
+    function toggleMirror() {
+        if (!Theme.state.featMirror) return;
+        if (shell.mirrorOpen) shell.mirrorOpen = false;
+        else shell.mirrorOpen = true;
+    }
+    Connections {
+        target: Theme.state
+        function onFeatMirrorChanged() { if (!Theme.state.featMirror) shell.mirrorOpen = false; }
     }
     property PanelWindow activePowerBar
     readonly property var statusMenus: [wifiMenu, btMenu, soundMenu]
@@ -511,6 +534,7 @@ ShellRoot {
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: shell.toggleCharms() }
     Shortcut { name: "wall"; description: "wallpapers"; onPressed: shell.wallsOpen && wallsL.item ? wallsL.item.toggle() : (shell.wallsOpen = true) }
     Shortcut { name: "keyboardLocks"; description: "refresh Caps Lock and Num Lock"; onReleased: Sys.refreshKeyboard() }
+    Shortcut { name: "mirror"; description: "webcam mirror"; onPressed: shell.toggleMirror() }
     Shortcut { name: "game"; description: "game mode"; onPressed: Rules.store.game = !Rules.store.game }
 
     component Shortcut: GlobalShortcut { appid: "shell" }

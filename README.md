@@ -294,7 +294,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   its sticky header, recording keeping the panel open, and peek auto-close surviving clicks,
   and the per-app notification settings (all/quiet/off, charging and low-battery
   switches, popups over fullscreen, caps/num/layout notices) — reworked here so
-  a critical notification is never dropped, even from an app set to off.
+  a critical notification is never dropped, even from an app set to off,
+  and his co-authored half of the webcam mirror below.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
@@ -346,6 +347,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
   with a timed revert. The rest of that commit (a personal vpn wrapper and
   local tweaks) was not taken.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
+- **Ezzat**: the webcam
+  mirror — a floating self-view from quick settings or Super+Ctrl+M,
+  closed by default and unloaded on close so the camera is released;
+  framing labels fixed and the stream capped at 720p here.
 - [**GloomyGuava**](https://github.com/GloomyGuava/glyph-rice): the bar
   music piece — a progress ring in the tray (palette only, hidden with no
   player) opening the shared player card with its pacman progress row;

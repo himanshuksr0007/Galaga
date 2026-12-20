@@ -126,7 +126,7 @@ PACMAN=(
     base-devel git curl jq python cmake meson
     # session (hyprpm is its own package -- it no longer ships inside hyprland)
     hyprland hyprpm hypridle hyprsunset hyprpicker xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-    sddm quickshell qt6-multimedia polkit-gnome gnome-keyring geoclue upower xdg-user-dirs
+    sddm quickshell qt6-multimedia qt6-multimedia-ffmpeg polkit-gnome gnome-keyring geoclue upower xdg-user-dirs
     # audio, network, bluetooth (pipewire-audio carries the SPA Bluetooth plugins on
     # Arch -- there is no libspa-0.2-bluetooth package here; a wrong name aborts pacman)
     pipewire pipewire-pulse pipewire-alsa pipewire-audio wireplumber networkmanager bluez bluez-utils python-gobject power-profiles-daemon

@@ -17,6 +17,7 @@ PanelWindow {
 
     signal powerRequested
     signal settingsRequested
+    signal mirrorRequested
 
     property bool open: false
     // peeked -- opened by hovering the right edge (Hot): does not take the keyboard, and clicking
@@ -208,6 +209,7 @@ PanelWindow {
                         Row {
                             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                             spacing: 14
+                            Round { visible: Theme.state.featMirror; icon: "\u{F0100}"; onClicked: { root.close(); root.mirrorRequested(); } } // webcam mirror
                             Round { icon: "\u{F0493}"; onClicked: { root.close(); root.settingsRequested(); } } // settings; shells -- in their SHELL
                             Round { icon: "\u{F0425}"; onClicked: { root.close(); root.powerRequested(); } }
                         }

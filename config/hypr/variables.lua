@@ -125,4 +125,5 @@ return {
     kbLock                     = "SUPER + L",
     kbRestoreLock              = "SUPER + ALT + L",
     kbBinds                    = "SUPER + Slash", -- keybinds list (shell:binds)
+    kbMirror                   = "SUPER + CTRL + M", -- webcam mirror (shell:mirror)
 }

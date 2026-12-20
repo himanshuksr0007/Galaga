@@ -283,6 +283,8 @@ Singleton {
             property var wsNames: ({})         // desktop id (as string) -> name; missing -- just the number
             property var wsWalls: ({})         // desktop id (as string) -> wallpaper path; missing/"" -- the global wall above
             property bool featLiveText: false
+            property bool featMirror: true   // webcam mirror (mirror/Mirror); on, but the surface is closed until toggled -- the camera opens only then
+            property var mirrorPrefs: ({})   // mirror framing/flip/size/place/camera, written on close
             property bool featDev: false     // git piece + launcher dev mode (services/Dev); off -- no repo scan, no focus probing
             property string devEditor: ""    // dev editor pick: "" auto, a command name, or "terminal" (settings -> features)
             property string devLast: ""      // last project opened from dev mode; it sorts first there
