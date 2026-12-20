@@ -8,6 +8,7 @@
 #                                  which browsers to install (a question in the guided flow;
 #                                  firefox pre-ticked, untick all -- none; --browsers "" -- none)
 #   ./install.sh --update          get the newest version of the rice, then refresh what changed
+#   ./install.sh --report          print what's useful for fixing a problem (no passwords or network names); changes nothing
 #   ./install.sh --uninstall       take the links away, put the old files and login screen back
 #   ./install.sh --fix-plasma      from KDE Plasma: Wi-Fi passwords out of KDE Wallet, autostart guards
 #   ./install.sh --links           symlinks only (on an already configured system)
@@ -959,6 +960,43 @@ update_rest() { # step 2: whatever the new version needs. Asks for a password on
     say "updated. Your choices and settings are as they were."
 }
 
+report() { # safe to paste: nothing here names a network, a device or a password
+    set +e +o pipefail; trap - ERR # a report keeps going past anything it can't read
+    local dm=""
+    if [ -L /etc/systemd/system/display-manager.service ]; then dm="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"; fi
+    printf '== system\n%s · %s\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")" "$(uname -r)"
+    printf 'version: %s\n' "$(git -C "$DOTS" rev-parse --short HEAD 2>/dev/null)"
+    printf 'hyprland: %s\n' "$(hyprctl version -j 2>/dev/null | jq -r .tag 2>/dev/null)"
+    lspci 2>/dev/null | grep -E 'VGA|3D' | sed -E 's/^[^:]*: *[^:]*: *//' | cut -c1-70
+    printf 'login: %s · screens: %s · input methods: %s\n' "$dm" "$(hyprctl monitors -j 2>/dev/null | jq length 2>/dev/null)" "${QT_IM_MODULE:-none}/${XMODIFIERS:-none}"
+    printf '\n== network services\n'
+    local s
+    for s in NetworkManager systemd-networkd dhcpcd iwd wpa_supplicant netctl connman systemd-resolved; do
+        printf '%-20s %s %s\n' "$s" "$(systemctl is-enabled "$s" 2>/dev/null || true)" "$(systemctl is-active "$s" 2>/dev/null || true)"
+    done
+    printf 'resolv.conf: %s · %s nameserver line(s)\n' "$(readlink /etc/resolv.conf || echo plain file)" "$(grep -c '^nameserver' /etc/resolv.conf 2>/dev/null || true)"
+    printf '\n== network state\n'
+    nmcli -t -f TYPE,STATE device 2>/dev/null
+    printf 'internet: %s\n' "$(nmcli networking connectivity check 2>/dev/null || true)"
+    printf '\n== saved profiles: type, autoconnect, private to a user?, wi-fi password flag (0 = saved)\n'
+    # psk-flags answers "saved or ask every time" by itself: the secret is
+    # never read, so a diagnostics run cannot leak it
+    nmcli -g UUID,TYPE connection show 2>/dev/null | while IFS=: read -r u ty; do
+        local flags has
+        flags="$(nmcli -g 802-11-wireless-security.psk-flags connection show "$u" 2>/dev/null)"
+        case "$flags" in 0) has=yes ;; "") has=- ;; *) has=no ;; esac
+        printf '%s auto=%s private=%s psk-flags=%s has-password=%s\n' "$ty" \
+            "$(nmcli -g connection.autoconnect connection show "$u" 2>/dev/null)" \
+            "$( [ -n "$(nmcli -g connection.permissions connection show "$u" 2>/dev/null)" ] && echo yes || echo no)" \
+            "$flags" "$has"
+    done
+    printf '\n== network log, this boot (names removed)\n'
+    journalctl -b -u NetworkManager --no-pager -o cat 2>/dev/null | grep -E 'no secrets|no-secrets|failed|secrets|-> failed' | sed -E "s/(connection|point|profile) '[^']*'/\1 '…'/g; s/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/MAC/g" | tail -8 | cut -c1-110
+    printf '\n== lock\n'
+    printf 'lock running: %s\n' "$(pgrep -fc '^qs .*/lock[.]qml' || true)"
+    journalctl -b --no-pager -o cat -g 'WlSessionLock|session lock|sessionLock|lock.qml' 2>/dev/null | tail -5 | cut -c1-110
+}
+
 needs_psk() { # a password network with no password stored
     case "$(nmcli -g 802-11-wireless-security.key-mgmt connection show "$1" 2>/dev/null)" in wpa-psk | sae) ;; *) return 1 ;; esac
     [ -z "$(nmcli -s -g 802-11-wireless-security.psk connection show "$1" 2>/dev/null)" ]
@@ -1811,11 +1849,12 @@ case "${1:-}" in
     --dry-run) command -v pacman >/dev/null || { echo "I only install packages on Arch; on another distribution: $0 --links"; exit 1; }
         DRY=1; install_flow ;;
     --update) update ;;
+    --report) report ;;
     --update-rest) update_rest "${2:-}" ;;
     --fix-plasma) fix_plasma ;;
     --uninstall) uninstall ;;
     ""|--with) command -v pacman >/dev/null || { echo "I only install packages on Arch; on another distribution: $0 --links"; exit 1; }
         [ "${1:-}" = --with ] && WITH="${*:2}" # both comma- and space-separated
         install_flow ;;
-    *) echo "usage: $0 [--with telegram,spotify,clash,pywalfox,warp,overskride] [--browsers firefox,zen,chromium,brave,vivaldi] | --links | --greeter | --quiet-boot | --no-quiet-boot | --plymouth | --no-plymouth | --dry-run | --update | --fix-plasma | --uninstall]"; exit 1 ;;
+    *) echo "usage: $0 [--with telegram,spotify,clash,pywalfox,warp,overskride] [--browsers firefox,zen,chromium,brave,vivaldi] | --links | --greeter | --quiet-boot | --no-quiet-boot | --plymouth | --no-plymouth | --dry-run | --update | --report | --fix-plasma | --uninstall]"; exit 1 ;;
 esac

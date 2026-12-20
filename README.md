@@ -158,6 +158,9 @@ git clone https://github.com/himanshuksr0007/Galaga ~/.local/share/galaga
 ~/.local/share/galaga/install.sh
 ```
 
+Something broken? `install.sh --report` prints system, network and lock details for a
+bug report — no passwords or network names, safe to paste.
+
 <div align="center"><img src="assets/divider.svg" width="720" alt=""></div>
 
 <h2 align="center">Features, briefly</h2>
@@ -291,7 +294,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
   its sticky header, recording keeping the panel open, and peek auto-close surviving clicks.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
-  (dry run, `--update`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
+  (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
   notice, the shell keeper that brings it back after a crash, the installer spinner and log, and the game-mode
   and quick-outputs ports below.
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
