@@ -110,18 +110,33 @@ local function toggle_special(name)
     end
 end
 
--- gpu-screen-recorder screen capture: the same keybind again -- stop
+-- gpu-screen-recorder screen capture: the same keybind again -- stop.
+-- The start runs under the same wrapper shape as the shell's recorder
+-- (Sys.launchRecording): "Recording." only once the recorder survives a
+-- moment, then saved/failed from its exit code after it finalises the
+-- file -- so stopping with the keybind still reports through the wrapper
+-- that started it, and a cancelled region pick notifies nothing
 local function record(region, sound)
     return function()
         local mon = hl.get_active_monitor()
         local snd = sound and " -a default_output" or ""
-        local out = ' -o "$(xdg-user-dir VIDEOS)/rec-$(date +%F_%H-%M-%S).mp4"'
+        local function wrap(args)
+            return 'd="$(xdg-user-dir VIDEOS)"; mkdir -p "$d"; err="${XDG_RUNTIME_DIR:-/tmp}/galaga-rec.err"; : >"$err"; '
+                .. '(trap - INT; exec gpu-screen-recorder ' .. args .. snd
+                .. ' -o "$d/rec-$(date +%F_%H-%M-%S).mp4") 2>"$err" & pid=$!; '
+                .. 'sleep 0.8; kill -0 $pid 2>/dev/null && notify-send -a Galaga "Recording." "ctrl+alt+r -- stop"; '
+                .. 'wait $pid; rc=$?; '
+                .. 'if [ $rc -eq 0 ]; then notify-send -a Galaga "Recording saved." ""; '
+                .. 'else notify-send -a Galaga "Recording failed." "$(tail -3 "$err" | tail -c 300)"; fi'
+        end
         if region then
             -- stop first, pick after: a cancelled slurp starts nothing, and
             -- stopping never opens the picker on the way
-            hl.exec_cmd("pkill -INT -f '^gpu-screen-recorder( |$)' || { sel=$(slurp -f %wx%h+%x+%y); [ -n \"$sel\" ] && gpu-screen-recorder -w region -region \"$sel\"" .. snd .. out .. "; }")
+            hl.exec_cmd("pkill -INT -f '^gpu-screen-recorder( |$)' || { sel=$(slurp -f %wx%h+%x+%y); [ -n \"$sel\" ] && { "
+                .. wrap('-w region -region "$sel"') .. "; }; }")
         else
-            hl.exec_cmd("pkill -INT -f '^gpu-screen-recorder( |$)' || gpu-screen-recorder -w " .. (mon and mon.name or "screen") .. snd .. out)
+            hl.exec_cmd("pkill -INT -f '^gpu-screen-recorder( |$)' || { "
+                .. wrap("-w " .. (mon and mon.name or "screen")) .. "; }")
         end
     end
 end

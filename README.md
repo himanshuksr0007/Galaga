@@ -309,7 +309,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
   [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
   with started/saved/failed notices and a cancelled region pick staying silent, and
-  the headphone glyph on the bar and home sound icon when sound leaves through headphones.
+  the headphone glyph on the bar and home sound icon when sound leaves through headphones,
+  and the recording notices on the Hyprland recording keybinds.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yash-3933**](https://github.com/yash-3933): capture shortcuts that open the panel
   in screen, window or record mode.
