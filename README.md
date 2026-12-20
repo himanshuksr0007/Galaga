@@ -300,7 +300,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
   notice, the shell keeper that brings it back after a crash, the installer spinner and log, and the game-mode
   and quick-outputs ports below, and display resolution — a scale XWayland
-  follows, so games render smaller, per screen in settings -> displays.
+  follows, so games render smaller, per screen in settings -> displays., and the
+  lock layout label ignoring virtual keyboards.
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
   tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section
@@ -338,7 +339,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
   hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented
   in-shell from the weather service's sunrise and sunset, since the source
   fork's external schedule service is not in its repo, and the workspace app
-  icons in the bar (off by default, dimmed on inactive desks).
+  icons in the bar (off by default, dimmed on inactive desks), the scan codes
+  that keep letter hotkeys working in any layout, and following layout events
+  by device so virtual injectors are ignored.
 
 The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at
 `~/.config/quickshell/galaga/services/sessions.py` (merge into any hooks you already

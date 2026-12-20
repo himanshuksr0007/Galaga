@@ -147,8 +147,8 @@ magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv
         focus: true
         Keys.onPressed: e => {
             const up = e.key === Qt.Key_Up, down = e.key === Qt.Key_Down;
-            if (e.key === Qt.Key_Left || e.key === Qt.Key_H) root.go(-1);
-            else if (e.key === Qt.Key_Right || e.key === Qt.Key_L) root.go(1);
+            if (e.key === Qt.Key_Left || Scan.hit(e, "h")) root.go(-1);
+            else if (e.key === Qt.Key_Right || Scan.hit(e, "l")) root.go(1);
             else if (e.key === Qt.Key_Home) root.pick = "";
             else if (e.key === Qt.Key_Tab) root.look = root.order[(root.order.indexOf(root.look) + 1) % 4];
             else if (e.key === Qt.Key_Backtab) root.look = root.order[(root.order.indexOf(root.look) + 3) % 4];

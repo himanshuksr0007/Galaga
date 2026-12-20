@@ -59,14 +59,32 @@ ShellRoot {
 
     property string layout: "en"
     function short(name) { return name.slice(0, 2).toLowerCase(); }
+    // virtual keyboards (ydotool and friends) announce their own layout and
+    // must not speak for the physical one: a restart used to flip this label
+    // to English mid-password. Events are followed by device, and the
+    // startup pick is the main keyboard unless it is virtual, else the
+    // first physical one
+    function virtDev(name) { return /^(gswitch|ydotoold|libvirtualhid|agent-)/i.test(name ?? "") || /virtual/i.test(name ?? ""); }
     Process {
         running: true
-        command: ["sh", "-c", "hyprctl devices -j | jq -r '.keyboards[] | select(.main) | .active_keymap'"]
-        stdout: StdioCollector { onStreamFinished: if (text.trim()) shell.layout = shell.short(text.trim()) }
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let keys;
+                try { keys = JSON.parse(text).keyboards; } catch (e) { return; }
+                const main = keys?.find(k => k.main && !shell.virtDev(k.name)) ?? keys?.find(k => !shell.virtDev(k.name));
+                if (main?.active_keymap) shell.layout = shell.short(main.active_keymap);
+            }
+        }
     }
     Connections {
         target: Hyprland
-        function onRawEvent(e) { if (e.name === "activelayout") shell.layout = shell.short(e.data.split(",").pop()); }
+        function onRawEvent(e) {
+            if (e.name !== "activelayout") return;
+            const at = e.data.indexOf(",");
+            if (at < 0 || shell.virtDev(e.data.slice(0, at))) return;
+            shell.layout = shell.short(e.data.slice(at + 1));
+        }
     }
 
     WlSessionLock {

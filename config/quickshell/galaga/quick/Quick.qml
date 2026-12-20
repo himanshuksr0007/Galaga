@@ -172,19 +172,19 @@ PanelWindow {
                     // no nav while a list is open or the password row is up:
                     // j/k/x belong to the picker and the password field then
                     if (picker.ask || root.pick !== "") return;
-                    if (plain && (e.key === Qt.Key_Down || e.key === Qt.Key_J)) root.moveNote(1);
-                    else if (plain && (e.key === Qt.Key_Up || e.key === Qt.Key_K)) root.moveNote(-1);
-                    else if (e.key === Qt.Key_PageDown || (ctrl && e.key === Qt.Key_D)) root.moveNote(4);
-                    else if (e.key === Qt.Key_PageUp || (ctrl && e.key === Qt.Key_U)) root.moveNote(-4);
-                    else if (plain && (e.key === Qt.Key_Home || (e.key === Qt.Key_G && !shift))) root.jumpNote(0);
-                    else if (plain && (e.key === Qt.Key_End || (e.key === Qt.Key_G && shift))) root.jumpNote(root.noteModel.length - 1);
+                    if (plain && (e.key === Qt.Key_Down || Scan.hit(e, "j"))) root.moveNote(1);
+                    else if (plain && (e.key === Qt.Key_Up || Scan.hit(e, "k"))) root.moveNote(-1);
+                    else if (e.key === Qt.Key_PageDown || (ctrl && Scan.hit(e, "d"))) root.moveNote(4);
+                    else if (e.key === Qt.Key_PageUp || (ctrl && Scan.hit(e, "u"))) root.moveNote(-4);
+                    else if (plain && (e.key === Qt.Key_Home || (Scan.hit(e, "g") && !shift))) root.jumpNote(0);
+                    else if (plain && (e.key === Qt.Key_End || (Scan.hit(e, "g") && shift))) root.jumpNote(root.noteModel.length - 1);
                     else if (plain && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
                         if (!root.noteModel.length) return;
                         root.activateNote(root.noteSel >= 0 ? root.noteSel : 0, true);
                     } else if (e.key === Qt.Key_Delete && (shift || ctrl)) {
                         if (!root.noteModel.length) return;
                         root.pinNotes(); Notes.clear();
-                    } else if (plain && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace || e.key === Qt.Key_X)) {
+                    } else if (plain && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace || Scan.hit(e, "x"))) {
                         if (!root.noteModel.length) return;
                         root.dismissNote(root.noteSel >= 0 ? root.noteSel : 0);
                     } else return;

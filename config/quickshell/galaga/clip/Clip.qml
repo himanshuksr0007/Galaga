@@ -287,9 +287,9 @@ PanelWindow {
                         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (ctrl) root.paste(); else root.fire(); }
                         else if (e.key === Qt.Key_Tab) root.filter = (root.filter + 1) % 4;
                         else if (e.key === Qt.Key_Backtab) root.filter = (root.filter + 3) % 4;
-                        else if (e.key === Qt.Key_Down || ctrl && e.key === Qt.Key_J) root.move(1);
-                        else if (e.key === Qt.Key_Up || ctrl && e.key === Qt.Key_K) root.move(-1);
-                        else if (ctrl && e.key === Qt.Key_P) root.hold();
+                        else if (e.key === Qt.Key_Down || ctrl && Scan.hit(e, "j")) root.move(1);
+                        else if (e.key === Qt.Key_Up || ctrl && Scan.hit(e, "k")) root.move(-1);
+                        else if (ctrl && Scan.hit(e, "p")) root.hold();
                         else if (e.key === Qt.Key_Delete) root.burn();
                         else return;
                         e.accepted = true;

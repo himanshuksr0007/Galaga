@@ -238,7 +238,7 @@ Scope {
                 else if (e.key === Qt.Key_Space) root.mode = 1;
                 else if (e.key === Qt.Key_Tab) root.mode = (root.mode + 1) % root.modeList.length;
                 else if (e.key === Qt.Key_Backtab) root.mode = (root.mode + root.modeList.length - 1) % root.modeList.length;
-                else if (e.key === Qt.Key_T) root.delay = (root.delay + 1) % 3;
+                else if (Scan.hit(e, "t")) root.delay = (root.delay + 1) % 3;
                 else return;
                 e.accepted = true;
             }
