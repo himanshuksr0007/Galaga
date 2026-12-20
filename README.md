@@ -313,12 +313,13 @@ ported here change by change; every ported commit names its author in a `Co-auth
   the headphone glyph on the bar and home sound icon when sound leaves through headphones,
   and the recording notices on the Hyprland recording keybinds, and the
   floating toggle landing centred at a sane size, and keyboard
-  navigation over the Quick notifications with boosted card scrolling.
+  navigation over the Quick notifications with boosted card scrolling, and
+  caffeine persisting across restarts with the idle listeners held off.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yash-3933**](https://github.com/yash-3933): capture shortcuts that open the panel
   in screen, window or record mode.
 - [**Patrick Lino**](https://github.com/patricks-js/glyph-rice): the keybinds list
-  on Super+/.
+  on Super+/, and the systemd-inhibit leg of caffeine.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
 
 The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at

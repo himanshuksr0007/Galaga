@@ -294,8 +294,27 @@ Singleton {
     // the adapter needs a moment after power-on
     Timer { id: btResumeT; interval: 1500; onTriggered: { for (const d of Bluetooth.devices.values) if (root.btResume.includes(d.address) && !d.connected) d.connect(); } }
 
-    // ---- caffeine: do not sleep. The inhibitor needs a live window -- an invisible 0x0 one, as in demonshot ----
-    property bool caffeine: false
+    // ---- caffeine: do not lock, dim or sleep. Persisted in rules.json
+    // (Rules.store.caffeine, default off), so a restart brings it back
+    // until it is switched off; the Quick tile and settings -> battery
+    // both write this one property. Three legs while it is on: hypridle
+    // gets no listeners (Rules.idle gates on the store), the Wayland idle
+    // inhibitor below, and systemd-inhibit for logind idle/sleep. The lid
+    // switch is deliberately not inhibited: closing the lid still sleeps
+    property bool caffeine: Rules.store.caffeine
+    onCaffeineChanged: {
+        if (Rules.store.caffeine !== caffeine) Rules.store.caffeine = caffeine;
+        Rules.idle();
+    }
+    // an external rules.json edit moves the tile and the inhibitors too
+    Connections {
+        target: Rules.store
+        function onCaffeineChanged() { if (root.caffeine !== Rules.store.caffeine) root.caffeine = Rules.store.caffeine; }
+    }
+    Process {
+        running: root.caffeine
+        command: ["systemd-inhibit", "--what=idle:sleep", "--mode=block", "--who=Galaga", "--why=Caffeine", "sleep", "infinity"]
+    }
     // the inhibitor window exists only while caffeine is on
     LazyLoader {
         active: root.caffeine
