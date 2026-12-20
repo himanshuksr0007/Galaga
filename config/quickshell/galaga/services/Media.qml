@@ -38,7 +38,7 @@ Singleton {
     // display is visible, also refresh the binding as the track advances.
     Timer {
         running: root.positionWanted && root.playing && (root.player?.positionSupported ?? false)
-        interval: 500
+        interval: 1000
         repeat: true
         onTriggered: root.player?.positionChanged()
     }

@@ -26,23 +26,32 @@ PanelWindow {
     // the theme icon or the path from .desktop; none (or the file is gone) -- the
     // generic app icon, not an empty circle. Synthetic entries (files, run) keep
     // their own glyph instead -- they have no icon file at all
-    function icon(name) { return Quickshell.iconPath(name || "application-x-executable", "application-x-executable"); }
+    property var iconCache: Object.create(null) // no prototype keys ("toString" is not an icon)
+    function icon(name) {
+        const k = name || "application-x-executable";
+        if (!iconCache[k]) iconCache[k] = Quickshell.iconPath(k, "application-x-executable");
+        return iconCache[k];
+    }
 
     // at startup DesktopEntries adds entries one by one (~160 valuesChanged): a binding would rebuild the grid for each --
     // seconds of freeze. We build once, when the list settles
     property var apps: []
-    Timer {
-        id: appsT
-        interval: 300
-        running: true
-        onTriggered: root.apps = DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => ({
-            id: e.id, name: e.name, src: root.icon(e.icon),
+    property bool appsDirty: false
+    // icons resolve lazily in the cell (iconName only here): resolving ~160
+    // icon paths at startup was pure waste for a panel that may never open
+    function buildApps() {
+        root.appsDirty = false;
+        root.iconCache = Object.create(null); // icons may have appeared since; re-resolve lazily
+        root.apps = DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => ({
+            id: e.id, name: e.name, nameLower: e.name.toLowerCase(), iconName: e.icon,
             extra: `${e.id} ${e.genericName} ${(e.keywords ?? []).join(" ")}`.toLowerCase(), run: () => e.execute()
-        })).sort((a, b) => a.name.localeCompare(b.name))
+        })).sort((a, b) => a.name.localeCompare(b.name));
     }
+    Timer { id: appsT; interval: 300; running: true; onTriggered: root.buildApps() }
     Connections {
         target: DesktopEntries.applications
-        function onValuesChanged() { appsT.restart(); }
+        // a change while closed only marks dirty; the rebuild waits for the next open
+        function onValuesChanged() { if (root.shown) appsT.restart(); else root.appsDirty = true; }
     }
     // windows -- only while the windows mode is open: otherwise any title change would rebuild the list
     // tray -- only while the tray mode is open: otherwise every new message (telegram's tooltip counter)
@@ -69,9 +78,9 @@ PanelWindow {
     }
 
     // subsequence: word start and consecutive -- higher. hl -- indexes of matched letters
-    function match(s, q) {
+    function match(l, q) { // l arrives lowercased
         if (!q) return { score: 1, hl: [] };
-        const l = s.toLowerCase(), hl = [], at = l.indexOf(q);
+        const hl = [], at = l.indexOf(q);
         if (at >= 0) { for (let k = 0; k < q.length; k++) hl.push(at + k); return { score: (at === 0 ? 100 : 50) - at, hl }; }
         let i = 0;
         for (const c of q) {
@@ -84,7 +93,7 @@ PanelWindow {
     function filter(src, q) {
         const out = [];
         for (const it of src) {
-            const m = match(it.name, q);
+            const m = match(it.nameLower ?? it.name.toLowerCase(), q);
             if (m) out.push(Object.assign({}, it, { hl: m.hl, score: m.score }));
             else if (it.extra.includes(q)) out.push(Object.assign({}, it, { hl: [], score: 1 }));
         }
@@ -130,6 +139,7 @@ PanelWindow {
         return `${m[1]} ${m[2]} = ${fmt(v * ua[1] / ub[1])} ${m[3]}`;
     }
     function computeSmart() {
+        smartCalcT.stop();
         smart = null;
         smartOut = "";
         if (mode !== 0 || !Theme.state.featLauncher) return;
@@ -156,10 +166,12 @@ PanelWindow {
         }
         if (/^[0-9\s+\-*/().%^]+$/.test(q) && /[0-9]/.test(q) && /[+\-*/%^]/.test(q)) {
             smart = { kind: "maths", text: q, sub: "maths", act: () => { if (root.smartOut) Quickshell.execDetached(["wl-copy", "--", root.smartOut]); } };
-            smartCalc.exec(["qalc", "-t", q]); // exec cancels the previous run, like calc mode
+            smartCalcT.restart(); // debounced: qalc per keystroke is a process per letter
         }
     }
-    Process { id: smartCalc; stdout: StdioCollector { onStreamFinished: root.smartOut = text.trim() } }
+    property string smartCalcFor: ""
+    Process { id: smartCalc; stdout: StdioCollector { onStreamFinished: if (root.smartCalcFor === root.query.trim()) root.smartOut = text.trim() } }
+    Timer { id: smartCalcT; interval: 120; onTriggered: { root.smartCalcFor = root.query.trim(); smartCalc.exec(["qalc", "-t", root.smartCalcFor]); } }
 
     // files under home: bounded (depth 3, first 24), searched on a pause in typing
     Timer { id: fileT; interval: 250; onTriggered: root.findFiles() }
@@ -211,6 +223,7 @@ PanelWindow {
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
 
     function open() {
+        if (appsDirty) buildApps();
         menuOpen = false;
         focusT.stop(); // a window from the last opening doesn't steal this one's focus
         input.text = "";
@@ -256,18 +269,21 @@ PanelWindow {
         id: usesFile
         path: Quickshell.statePath("launcher-uses.json")
         printErrors: false
+        atomicWrites: true
         onLoaded: try { root.uses = JSON.parse(text()); } catch (e) {}
     }
 
     property string calcOut: ""
-    Process { id: calc; stdout: StdioCollector { onStreamFinished: root.calcOut = text.trim() } }
+    property string calcFor: ""
+    Process { id: calc; stdout: StdioCollector { onStreamFinished: if (root.calcFor === root.query) root.calcOut = text.trim() } }
+    Timer { id: calcT; interval: 120; onTriggered: { root.calcFor = root.query; calc.exec(["qalc", "-t", root.calcFor]); } }
     onQueryChanged: {
         sel = 0;
         smartFocus = true;
         computeSmart();
         fileT.restart();
-        if (mode === 3 && query.trim()) calc.exec(["qalc", "-t", query]); // exec cancels the previous calculation
-        else calcOut = "";
+        if (mode === 3 && query.trim()) { calcOut = ""; calcT.restart(); }
+        else { calcT.stop(); calcOut = ""; }
     }
     onModeChanged: { sel = 0; flick.contentY = 0; menuOpen = false; computeSmart(); if (mode === 3) queryChanged(); modeFx.restart(); }
     // list shrank without a new query (a window closed in windows) -- cursor past the end, cur empty
@@ -664,7 +680,7 @@ PanelWindow {
                 visible: !cell.modelData.glyph && status === Image.Ready
                 width: 44
                 height: 44
-                source: cell.near ? cell.modelData.src ?? "" : ""
+                source: cell.near ? (cell.modelData.src ?? (cell.modelData.iconName !== undefined ? root.icon(cell.modelData.iconName) : "")) : ""
                 sourceSize: Qt.size(44, 44)
                 asynchronous: true
                 retainWhileLoading: true // the cell's app changed -- old icon while the new one loads

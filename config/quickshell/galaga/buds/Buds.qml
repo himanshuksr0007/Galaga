@@ -8,12 +8,37 @@ import qs.components
 // Nothing / CMF earbuds connected (Sys.buds) -- a card at the bottom, like AirPods: slides in with a spring, the device glows as a
 // Galaga dot silhouette and fades into the photo, charge rings light up in a wave. Click -- dismiss, it leaves by itself after 6 s,
 // hover holds it. Photo -- buds/<device-name>.png (official render from nothing.tech), no file -- icon
-PanelWindow {
+// the window exists only while the card shows: a Scope watches for the buds,
+// the card itself loads on connect and unloads when it has slid away
+Scope {
     id: root
 
     property string name
-    readonly property string slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") // a name with no Latin letters slugs to nothing
+    property string hardwareName: ""
+    readonly property string slug: (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+        || hardwareName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))
     readonly property string art: slug ? Quickshell.shellPath("buds/" + slug + ".png") : ""
+    property bool active: false
+
+    // at shell startup the earbuds are already connected -- do not show
+    property bool armed: false
+    Timer { running: true; interval: 3000; onTriggered: root.armed = true }
+    Connections {
+        target: Sys
+        function onBudsChanged() {
+            if (!Sys.buds || !root.armed) return;
+            root.name = Sys.buds.name;
+            root.hardwareName = Sys.buds.deviceName ?? "";
+            if (root.active && winLoader.item) winLoader.item.showCard();
+            else root.active = true;
+        }
+    }
+
+    LazyLoader {
+        id: winLoader
+        active: root.active
+        PanelWindow {
+    id: win
 
     // show timeline: t -- card, lit -- dot silhouette, pop -- device settles into place, res -- dots -> photo
     property real t: 0
@@ -22,16 +47,7 @@ PanelWindow {
     property real res: 0
     property bool shown: false
 
-    // at shell startup the earbuds are already connected -- do not show
-    property bool armed: false
-    Timer { running: true; interval: 3000; onTriggered: root.armed = true }
-    Connections {
-        target: Sys
-        function onBudsChanged() { if (Sys.buds && root.armed) root.show(); }
-    }
-
-    function show() {
-        name = Sys.buds.name;
+    function showCard() {
         outA.stop();
         t = lit = pop = res = 0;
         shown = true;
@@ -43,29 +59,30 @@ PanelWindow {
         inA.stop();
         outA.restart();
     }
+    Component.onCompleted: showCard()
 
     ParallelAnimation {
         id: inA
-        NumberAnimation { target: root; property: "t"; to: 1; duration: 600; easing.type: Easing.OutBack; easing.overshoot: 1 }
+        NumberAnimation { target: win; property: "t"; to: 1; duration: 600; easing.type: Easing.OutBack; easing.overshoot: 1 }
         SequentialAnimation {
             PauseAnimation { duration: 150 }
             ParallelAnimation {
-                NumberAnimation { target: root; property: "lit"; to: 1; duration: 300 }
-                NumberAnimation { target: root; property: "pop"; to: 1; duration: 750; easing.type: Easing.OutBack }
+                NumberAnimation { target: win; property: "lit"; to: 1; duration: 300 }
+                NumberAnimation { target: win; property: "pop"; to: 1; duration: 750; easing.type: Easing.OutBack }
             }
         }
         SequentialAnimation {
             PauseAnimation { duration: 800 }
-            NumberAnimation { target: root; property: "res"; to: 1; duration: 700; easing.type: Easing.InOutSine }
+            NumberAnimation { target: win; property: "res"; to: 1; duration: 700; easing.type: Easing.InOutSine }
         }
     }
-    NumberAnimation { id: outA; target: root; property: "t"; to: 0; duration: 380; easing.type: Easing.InCubic }
-    Timer { interval: 6000; running: root.shown && !hov.hovered; onTriggered: root.hide() }
+    NumberAnimation { id: outA; target: win; property: "t"; to: 0; duration: 380; easing.type: Easing.InCubic; onFinished: if (!win.shown) root.active = false }
+    Timer { interval: 6000; running: win.shown && !hov.hovered; onTriggered: win.hide() }
 
     // slight sway while visible
     property real bob: 0
     SequentialAnimation on bob {
-        running: root.visible
+        running: win.visible
         loops: Animation.Infinite
         NumberAnimation { from: 0; to: 1; duration: 1600; easing.type: Easing.InOutSine }
         NumberAnimation { from: 1; to: 0; duration: 1600; easing.type: Easing.InOutSine }
@@ -86,16 +103,16 @@ PanelWindow {
             id: card
             x: 20
             // window with headroom at the top (40) for the spring overshoot; t = 0 -- card entirely below the screen edge
-            y: 40 + (1 - root.t) * 480
+            y: 40 + (1 - win.t) * 480
             width: 420
             height: 456
             radius: Theme.corner(44)
             color: Theme.s1
             border { width: 1; color: Theme.s2 }
-            opacity: Math.min(1, root.t * 1.5)
+            opacity: Math.min(1, win.t * 1.5)
 
             HoverHandler { id: hov }
-            TapHandler { onTapped: root.hide() }
+            TapHandler { onTapped: win.hide() }
 
             Lb { anchors.horizontalCenter: parent.horizontalCenter; y: 28; text: "connected"; px: 11 }
             Text {
@@ -118,17 +135,17 @@ PanelWindow {
                 Item {
                     id: dev
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -6 * root.bob
+                    anchors.verticalCenterOffset: -6 * win.bob
                     width: 190
                     height: 220
-                    scale: 0.7 + 0.3 * root.pop
-                    rotation: -10 * (1 - root.pop)
+                    scale: 0.7 + 0.3 * win.pop
+                    rotation: -10 * (1 - win.pop)
 
                     // silhouette: white LED dots (black in the light theme), fade out while the photo appears
                     Item {
                         anchors.fill: parent
                         visible: photo.status === Image.Ready && opacity > 0
-                        opacity: root.lit * (1 - root.res)
+                        opacity: win.lit * (1 - win.res)
                         layer.enabled: visible
                         layer.effect: Dm { step: 6 }
                         Image {
@@ -149,14 +166,14 @@ PanelWindow {
                         sourceSize: Qt.size(380, 440)
                         fillMode: Image.PreserveAspectFit
                         mipmap: true
-                        opacity: root.res
+                        opacity: win.res
                     }
                     Icon {
                         anchors.centerIn: parent
                         visible: photo.status === Image.Error
                         text: "\u{F02CB}"
                         font.pixelSize: 120
-                        opacity: root.lit
+                        opacity: win.lit
                     }
                 }
             }
@@ -188,5 +205,7 @@ PanelWindow {
                 }
             }
         }
+    }
+}
     }
 }

@@ -209,10 +209,18 @@ Singleton {
     property var ear: null // {mode?, l, r, case?} or {mode?, bat} for headphones and the neckband
     // the batteries the reply actually carried, in display order
     readonly property var earBat: ["bat", "l", "r", "case"].filter(k => ear?.[k] !== undefined)
-    onBudsChanged: ear = null
-    // right after connecting the channel is not ready yet -- ask every 2 s until they reply. ponytail: a non-Nothing with a similar
-    // name will keep being polled while connected
-    Timer { interval: 2000; repeat: true; running: !!root.buds && !root.ear; onTriggered: root.earRun([]) }
+    onBudsChanged: { ear = null; earTries = 0; earIgnore = ""; } // reconnect earns a fresh probe
+    // right after connecting the channel is not ready yet -- ask again with backoff, but
+    // cap it: a non-Nothing with a similar name must not be polled for the whole session.
+    // ear exits 2 for "not a Nothing device" -- that address is ignored until it reconnects
+    property int earTries: 0
+    property string earIgnore: ""
+    Timer {
+        interval: 2000 << Math.min(root.earTries, 2)
+        repeat: true
+        running: !!root.buds && !root.ear && root.earTries < 5 && root.buds.address !== root.earIgnore
+        onTriggered: root.earRun([])
+    }
     // modes per model, as in BudsLink's device configs; a model not listed gets the full set -- the other Ear,
     // CMF and Headphone models all have it. No ANC at all (Ear (open)) -- the empty set, and the row hides
     readonly property var ancModes: {
@@ -227,6 +235,8 @@ Singleton {
     property var earNext: null
     function earRun(a) {
         if (!buds) return;
+        // the timer caps automatic probing; a manual open may always probe once
+        if (!a.length && earP.running) return; // never queue empty probes back-to-back
         const c = [Quickshell.shellPath("ear"), buds.address, ...a];
         if (earP.running) earNext = c;
         else { earP.command = c; earP.running = true; }
@@ -235,8 +245,12 @@ Singleton {
     Process {
         id: earP
         // a reply for the previous device is not applied to the one now connected
-        stdout: StdioCollector { onStreamFinished: { if (earP.command[1] !== root.buds?.address) return; try { root.ear = JSON.parse(text); } catch (e) { root.ear = null; } } }
-        onExited: if (root.earNext) { const n = root.earNext; root.earNext = null; if (n[1] === root.buds?.address) { command = n; running = true; } }
+        stdout: StdioCollector { onStreamFinished: { if (earP.command[1] !== root.buds?.address) return; try { root.ear = JSON.parse(text); root.earIgnore = ""; } catch (e) { root.ear = null; } } }
+        onExited: code => {
+            if (code === 2) root.earIgnore = earP.command[1];
+            else if (!root.ear && earP.command[1] === root.buds?.address) root.earTries++;
+            if (root.earNext) { const n = root.earNext; root.earNext = null; if (n[1] === root.buds?.address) { command = n; running = true; } }
+        }
     }
 
     // ---- Bluetooth does not reconnect devices itself when the adapter comes back
@@ -259,15 +273,19 @@ Singleton {
 
     // ---- caffeine: do not sleep. The inhibitor needs a live window -- an invisible 0x0 one, as in demonshot ----
     property bool caffeine: false
-    IdleInhibitor {
-        enabled: root.caffeine
-        window: PanelWindow {
-            implicitWidth: 0
-            implicitHeight: 0
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "galaga-caffeine"
-            mask: Region {}
+    // the inhibitor window exists only while caffeine is on
+    LazyLoader {
+        active: root.caffeine
+        IdleInhibitor {
+            enabled: true
+            window: PanelWindow {
+                implicitWidth: 1
+                implicitHeight: 1
+                color: "transparent"
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.namespace: "galaga-caffeine"
+                mask: Region {}
+            }
         }
     }
 

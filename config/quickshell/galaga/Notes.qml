@@ -36,7 +36,7 @@ Singleton {
     NotificationServer {
         id: server
         actionsSupported: true
-        imageSupported: true
+        imageSupported: false // nothing reads n.image; appIcon only
         keepOnReload: false
         onNotification: n => {
             n.tracked = true;
@@ -58,6 +58,15 @@ Singleton {
     // as plain fields (state.peek): the lock is a separate process and the state file is
     // the channel it already reads the count through -- its face shows them as a summary
     onListChanged: {
+        // history is capped: past 50 the oldest non-critical go, and their
+        // arrival times with them
+        for (const crit of [false, true]) {
+            const over = list.filter(n => (n.urgency === NotificationUrgency.Critical) === crit);
+            if (over.length > 50) over.slice(0, over.length - 50).forEach(n => n.dismiss());
+        }
+        const alive = new Set(list.map(n => String(n.id)));
+        const kept = Object.fromEntries(Object.entries(times).filter(([id]) => alive.has(id)));
+        if (Object.keys(kept).length !== Object.keys(times).length) times = kept;
         if (Theme.state.unread !== list.length) Theme.state.unread = list.length;
         const pk = list.slice(-3).reverse().map(n => ({ app: n.appName || "app", summary: n.summary ?? "" }));
         if (JSON.stringify(pk) !== JSON.stringify(Theme.state.peek)) Theme.state.peek = pk;

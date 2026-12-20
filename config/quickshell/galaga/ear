@@ -18,7 +18,7 @@ def channel(mac):
         s.send(struct.pack(">BHH", 6, 1, len(q)) + q)
         m = re.search(rb"\x19\x00\x03\x08(.)", s.recv(1024), re.S)
     if not m:
-        sys.exit("not a Nothing device")
+        print("not a Nothing device", file=sys.stderr); sys.exit(2)
     return m[1][0]
 
 

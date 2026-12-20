@@ -285,7 +285,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   calculator-copy, lock PAM-message, wallpaper-decode and ydotool uaccess fixes ported
   from upstream in November 2026, and a second batch: the Quick list ceiling, per-model
   Buds support with the product renders, and the captive-portal pattern — reworked here
-  for the Cloudflare WARP client. Then the multiline MPRIS metadata overflow fix, and the Quick panel height clamp with
+  for the Cloudflare WARP client. Then the multiline MPRIS metadata overflow fix, the lazy buds card and launcher
+  deferrals from the December optimisation pass, and the Quick panel height clamp with
   its sticky header, recording keeping the panel open, and peek auto-close surviving clicks.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
