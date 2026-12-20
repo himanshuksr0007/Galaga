@@ -32,6 +32,94 @@ run() { # the guided flow's changes go through here, so --dry-run can't touch an
 }
 note() { printf '  %s\n' "$*"; }
 
+# long, non-interactive steps: one line on the terminal (a spinner, then a tick
+# or a cross), the full output in a log, and a failure shows its last lines.
+# Interactive commands never go through here -- pacman -Syu keeps the terminal,
+# its conflict prompt must be seen and answered. Fatal stays fatal and optional
+# stays optional: step returns the command's own exit code, callers decide.
+INSTALL_LOG=${INSTALL_LOG:-${XDG_STATE_HOME:-$HOME/.local/state}/rice/install.log}
+_step_log_ready=0 _step_pid="" _step_spin="" _step_log=""
+_step_init() {
+    [ "$_step_log_ready" = 1 ] && return 0
+    _step_log_ready=1
+    _step_log=$INSTALL_LOG
+    mkdir -p "$(dirname "$INSTALL_LOG")" 2>/dev/null || true
+    # rotation is housekeeping: a failure here must never stop the install
+    # (an unguarded mv in an && list kills bare callers under set -e)
+    if [ -f "$INSTALL_LOG" ]; then mv -f "$INSTALL_LOG" "$INSTALL_LOG.prev" 2>/dev/null || true; fi
+    printf '== galaga install %s\n' "$(date '+%F %T')" > "$INSTALL_LOG" 2>/dev/null || true
+    if [ -f "$INSTALL_LOG" ]; then chmod 600 "$INSTALL_LOG" 2>/dev/null || true; fi
+    # the log is a record, never a gate: if it can't be written the steps
+    # still run, into a temp log (or nowhere), with one warning
+    if ! ( >>"$_step_log" ) 2>/dev/null; then
+        _step_log=$(mktemp "${TMPDIR:-/tmp}/galaga-install-log.XXXXXX" 2>/dev/null) || _step_log=""
+        if [ -n "$_step_log" ]; then
+            chmod 600 "$_step_log" 2>/dev/null || true
+            note "install log $INSTALL_LOG is not writable -- logging to $_step_log instead"
+        else
+            _step_log=/dev/null
+            note "install log $INSTALL_LOG is not writable -- steps run without a log"
+        fi
+    fi
+    return 0
+}
+_step_abort() { # Ctrl-C: the spinner and the command go, the cursor comes back
+    [ -n "$_step_spin" ] && kill "$_step_spin" 2>/dev/null || true
+    [ -n "$_step_pid" ] && kill "$_step_pid" 2>/dev/null || true
+    printf '\r\e[K\e[?25h\n'
+    exit 130
+}
+_step_sudo_auth() { # a password prompt must never hide behind the spinner or in the log
+    case "${1:-}" in sudo | yay) ;; *) return 0 ;; esac # yay asks through sudo too
+    command -v sudo >/dev/null 2>&1 || return 0
+    sudo -n true 2>/dev/null && return 0 # timestamp cached (sudo_once's keeper): no prompt coming
+    # ask now, on the terminal, before any spinner starts. Without a terminal
+    # there is nowhere to ask -- let the command fail as it would have anyway
+    if [ -t 0 ]; then sudo -v
+    elif (: </dev/tty) 2>/dev/null && (: >/dev/tty) 2>/dev/null; then sudo -v </dev/tty >/dev/tty 2>/dev/tty
+    else return 0; fi
+}
+step() { # step "label" command...
+    local label=$1; shift
+    if [ "$DRY" = 1 ]; then printf '  would run: %s\n' "$*"; return 0; fi
+    local off=0 rc=0 fd
+    _step_sudo_auth "$@" || { rc=$?; printf '  %s: failed\n' "$label"; return "$rc"; }
+    _step_init
+    off=$(wc -c < "$_step_log" 2>/dev/null) || off=0
+    case "$off" in '' | *[!0-9]*) off=0 ;; esac
+    printf '\n== %s: %s\n' "$label" "$*" >> "$_step_log" 2>/dev/null || true
+    # open the log once, here: if it went unwritable since init, the command
+    # still runs (into /dev/null) instead of dying on its own redirect
+    if { exec {fd}>>"$_step_log"; } 2>/dev/null; then :; else exec {fd}>/dev/null; fi
+    if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "$TERM" != dumb ]; then
+        trap _step_abort INT
+        printf '\e[?25l'
+        ( frames='●○○ ○●○ ○○● ○○○'; i=0
+          while :; do set -- $frames; eval "f=\${$((i % 4 + 1))}"
+              printf '\r\e[K  %s %s' "$f" "$label"; i=$((i + 1)); sleep 0.15; done ) &
+        _step_spin=$!
+        "$@" >&"$fd" 2>&1 &
+        _step_pid=$!
+        wait "$_step_pid" || rc=$?
+        kill "$_step_spin" 2>/dev/null || true; wait "$_step_spin" 2>/dev/null || true
+        _step_pid="" _step_spin=""
+        trap - INT
+        if [ "$rc" = 0 ]; then printf '\r\e[K\e[?25h  ✓ %s\n' "$label"
+        else printf '\r\e[K\e[?25h  ✗ %s\n' "$label"; fi
+    else
+        # no terminal (or no TERM): plain lines only, never an escape code in a pipe or a CI log
+        printf '  %s\n' "$label"
+        "$@" >&"$fd" 2>&1 || rc=$?
+        if [ "$rc" = 0 ]; then printf '  %s: ok\n' "$label"; else printf '  %s: failed\n' "$label"; fi
+    fi
+    exec {fd}>&-
+    if [ "$rc" != 0 ] && [ "$_step_log" != /dev/null ]; then
+        tail -c "+$((off + 1))" "$_step_log" 2>/dev/null | tail -n 20 | sed 's/^/    /' || true
+        note "full output: $_step_log"
+    fi
+    return "$rc"
+}
+
 PACMAN=(
     # base (cmake/meson: hyprpm builds the plugins from source)
     base-devel git curl jq python cmake meson
@@ -131,7 +219,7 @@ picker_tty() { # a terminal we can draw a list on and read single keys from
     (: </dev/tty) 2>/dev/null && (: >/dev/tty) 2>/dev/null && stty -g </dev/tty >/dev/null 2>&1
 }
 
-_pick_stty="" _pick_cols=80 _pick_lines=0 _pick_cur=0 _pick_multi=0 _pick_title=""
+_pick_stty="" _pick_cols=80 _pick_lines=0 _pick_cur=0 _pick_multi=0 _pick_title="" _pick_winch=0
 _pick_vals=() _pick_labs=()
 declare -A _pick_on=()
 
@@ -145,10 +233,11 @@ _pick_open() {
     stty -echo -icanon min 1 time 0 <&3
     trap '_pick_abort 130' INT
     trap '_pick_abort 143' TERM
+    trap '_pick_winch=1' WINCH # a resize interrupts the key read; the frame redraws at the new width
 }
 
 _pick_close() {
-    trap - INT TERM
+    trap - INT TERM WINCH
     [ -n "$_pick_stty" ] && stty "$_pick_stty" <&3 2>/dev/null
     printf '\e[?25h' >&3
     exec 3>&- 3<&-
@@ -162,16 +251,33 @@ _pick_abort() { # Ctrl-C: the terminal back first, then stop -- nothing has run 
     exit "$1"
 }
 
-_pick_key() { # one keypress -> up/down/space/enter/abort in KEY (anything else: none)
+_pick_key() { # one keypress -> up/down/space/enter/abort/resize in KEY (anything else: none)
     KEY=none
-    local k b
-    IFS= read -rn1 k <&3 || { KEY=abort; return; }
+    local k b rc cols
+    [ "$_pick_winch" = 1 ] && { KEY=resize; return; } # resized while drawing: redraw, don't block
+    # bash defers the WINCH trap until this read returns, so poll with a short
+    # timeout and watch the width itself: a resize redraws within a beat,
+    # without waiting for the next keypress
+    while :; do
+        rc=0; IFS= read -rn1 -t 0.25 k <&3 || rc=$?
+        [ "$rc" = 0 ] && break
+        [ "$rc" -le 128 ] && { KEY=abort; return; } # EOF, not a timeout
+        [ "$_pick_winch" = 1 ] && { KEY=resize; return; }
+        cols=$(stty size <&3 2>/dev/null | cut -d' ' -f2)
+        case "$cols" in '' | *[!0-9]*) ;; *) [ "$cols" -ge 20 ] && [ "$cols" != "$_pick_cols" ] && { KEY=resize; return; } ;; esac
+    done
     case "$k" in
         $'\e')
-            IFS= read -rn1 -t 0.1 b <&3 || { KEY=abort; return; }
+            if ! IFS= read -rn1 -t 0.1 b <&3; then
+                [ "$_pick_winch" = 1 ] && { KEY=resize; return; }
+                KEY=abort; return
+            fi
             case "$b" in
                 '[' | 'O')
-                    IFS= read -rn1 -t 0.1 b <&3 || { KEY=abort; return; }
+                    if ! IFS= read -rn1 -t 0.1 b <&3; then
+                        [ "$_pick_winch" = 1 ] && { KEY=resize; return; }
+                        KEY=abort; return
+                    fi
                     case "$b" in A) KEY=up ;; B) KEY=down ;; esac ;;
                 *) KEY=abort ;; # a bare Esc cancels, like Ctrl-C
             esac ;;
@@ -195,7 +301,10 @@ _pick_row() { # one frame line: cleared, cut to the terminal's width, counted
 }
 
 _pick_draw() { # the whole frame, in place: title, one line per option, the keys
-    local i mark box
+    local i mark box cols
+    _pick_winch=0 # this frame is drawn at the current width; the next resize sets it again
+    cols=$(stty size <&3 2>/dev/null | cut -d' ' -f2) # a resize mid-picker must not wrap rows
+    case "$cols" in '' | *[!0-9]*) ;; *) [ "$cols" -ge 20 ] && _pick_cols=$cols ;; esac
     [ "$_pick_lines" -gt 0 ] && printf '\e[%dA' "$_pick_lines" >&3
     _pick_lines=0
     _pick_row "  $_pick_title"
@@ -384,9 +493,9 @@ packages() {
 
     say "aur"
     # AUR is optional: if a package fails, we still install services and links
-    run yay -S --needed --noconfirm "${AUR[@]}" || say "aur: not everything installed, see above"
+    step "aur packages" yay -S --needed --noconfirm "${AUR[@]}" || say "aur: not everything installed, see above"
     # separately: if spicetify failed to build, the AUR core is unaffected
-    [ ${#EXT[@]} -eq 0 ] || run yay -S --needed --noconfirm "${EXT[@]}" || say "optional: not everything installed, see above"
+    [ ${#EXT[@]} -eq 0 ] || step "optional packages" yay -S --needed --noconfirm "${EXT[@]}" || say "optional: not everything installed, see above"
 }
 
 plugins() { # hyprbars -- the window title bars (config/hypr/hyprland/titlebars.lua), and hyprdrag -- window drag events (config/hypr/hyprland/drag.lua), built by hyprpm
@@ -407,9 +516,8 @@ plugins() { # hyprbars -- the window title bars (config/hypr/hyprland/titlebars.
     # add errors out when the repo is already there -- that is what a re-run looks like
     run hyprpm add https://github.com/hyprwm/hyprland-plugins 2>/dev/null || true
     # no session is running during install: enable only records it, execs.lua loads it at login
-    if [ "$DRY" = 1 ]; then run hyprpm enable hyprbars
-    elif hyprpm enable hyprbars; then
-        say "hyprbars enabled -- window title bars are on from the next login"
+    if step "hyprbars" hyprpm enable hyprbars; then
+        [ "$DRY" = 1 ] || say "hyprbars enabled -- window title bars are on from the next login"
     else
         say "hyprpm: hyprbars could not be enabled -- no title bars"
     fi
@@ -418,9 +526,8 @@ plugins() { # hyprbars -- the window title bars (config/hypr/hyprland/titlebars.
     # drag-snap and deck drop targets run on them (without it they sample --
     # degraded, never broken, so a failure here only warns)
     run hyprpm add https://github.com/himanshuksr0007/hyprdrag 2>/dev/null || true
-    if [ "$DRY" = 1 ]; then run hyprpm enable hyprdrag
-    elif hyprpm enable hyprdrag; then
-        say "hyprdrag enabled -- window drag events are on from the next login"
+    if step "hyprdrag" hyprpm enable hyprdrag; then
+        [ "$DRY" = 1 ] || say "hyprdrag enabled -- window drag events are on from the next login"
     else
         say "hyprpm: hyprdrag could not be enabled -- no drag events; the shell keeps its sampling fallback"
     fi
@@ -571,7 +678,7 @@ links() {
         local ls="$HOME/.local/share/org.localsend.localsend_app/shared_preferences.json"
         [ -e "$ls" ] || { mkdir -p "${ls%/*}"; echo '{"flutter.ls_theme":"dark","flutter.ls_color":"oled"}' > "$ls"; }
     fi
-    run fc-cache -f
+    step "font cache" fc-cache -f
     command -v gsettings >/dev/null || return 0 # --links on a system without GNOME schemas
     # dark mode for Zen, Electron and libadwaita (through the portal) and a dark gtk3 base for our gtk.css
     run gsettings set org.gnome.desktop.interface color-scheme prefer-dark
@@ -1643,7 +1750,7 @@ plymouth_theme() { # $1 on|off
                 run sudo mkdir -p "$dest"
                 run sudo cp -a "$src/." "$dest/"
                 PL_DID+=("theme files: $src -> $dest")
-                run sudo "$PL_SET_THEME" galaga -R
+                step "plymouth theme (initramfs rebuild)" sudo "$PL_SET_THEME" galaga -R
                 PL_DID+=("default splash: galaga (initramfs rebuilt by plymouth-set-default-theme)")
             fi
         fi
@@ -1654,7 +1761,7 @@ plymouth_theme() { # $1 on|off
             PL_SKIP+=("no previous theme recorded in $prev_file -- the splash was left exactly as it is (set one by hand: sudo $PL_SET_THEME <theme> -R)")
         else
             if [ "$cur" = galaga ] || [ "$DRY" = 1 ]; then
-                run sudo "$PL_SET_THEME" "$prev" -R
+                step "plymouth theme (initramfs rebuild)" sudo "$PL_SET_THEME" "$prev" -R
                 PL_DID+=("default splash: $prev restored (initramfs rebuilt)")
             else
                 PL_SKIP+=("the default splash is $cur, not galaga -- it was left as it is")
