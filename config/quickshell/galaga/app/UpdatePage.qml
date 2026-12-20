@@ -18,6 +18,8 @@ Item {
     property bool active: false
     property bool detDone: false
     property bool haveCU: false
+    property string kern: ""
+    property bool kernReplaced: false
     property string helper: ""
     property string term: ""
     property var repoRows: []
@@ -61,6 +63,7 @@ Item {
         pg.pkgLegDone = false;
         pg.gitNew = -1; pg.gitRows = []; pg.gitErr = "";
         pg.gitLegDone = !pg.dots;
+        pg.detect();
         if (pg.dots) gitFetch.exec(["git", "-C", pg.dots, "fetch", "--quiet", "origin"]);
         repoProc.running = true;
     }
@@ -118,7 +121,8 @@ Item {
             "for c in checkupdates yay paru; do " +
             "if command -v $c >/dev/null 2>&1; then echo \"$c 1\"; else echo \"$c 0\"; fi; done; " +
             "printf 'term %s\\n' \"$(command -v kitty || command -v xterm)\"; " +
-            "printf 'dots %s\\n' \"$(git -C \"$HOME/.config/quickshell/galaga\" rev-parse --show-toplevel 2>/dev/null)\""]
+            "printf 'dots %s\\n' \"$(git -C \"$HOME/.config/quickshell/galaga\" rev-parse --show-toplevel 2>/dev/null)\"; " +
+            "k=$(uname -r); printf 'kern %s\\n' \"$k\"; if [ -d \"/usr/lib/modules/$k\" ] || [ -z \"$(ls /usr/lib/modules 2>/dev/null)\" ]; then echo 'kernReplaced 0'; else echo 'kernReplaced 1'; fi"]
         stdout: StdioCollector { onStreamFinished: pg.parseDetect(text) }
     }
     function parseDetect(text) {
@@ -132,6 +136,8 @@ Item {
         pg.helper = map.yay === "1" ? "yay" : (map.paru === "1" ? "paru" : "");
         pg.term = map.term || "";
         pg.dots = map.dots || "";
+        pg.kern = map.kern || "";
+        pg.kernReplaced = map.kernReplaced === "1";
         pg.detDone = true;
     }
     Process {
@@ -184,6 +190,20 @@ Item {
             spacing: 22
 
             Lb { visible: !pg.detDone; text: "reading the machine…" }
+
+            Column {
+                visible: pg.detDone && pg.kernReplaced
+                width: parent.width
+                spacing: 10
+                SetHead { text: "restart needed" }
+                SetCard {
+                    SetRow {
+                        label: "no modules on disk for kernel " + pg.kern
+                        sub: "reboot into the installed kernel — wifi and gpu modules may fail until then"
+                        divider: false
+                    }
+                }
+            }
 
             Column {
                 visible: pg.detDone && !pg.haveCU

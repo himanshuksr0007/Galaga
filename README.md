@@ -288,7 +288,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   for the Cloudflare WARP client. Then the multiline MPRIS metadata overflow fix.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
-  (dry run, `--update`, `--uninstall`, `--fix-plasma`), drive automount, and the game-mode
+  (dry run, `--update`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
+  notice, and the game-mode
   and quick-outputs ports below.
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
