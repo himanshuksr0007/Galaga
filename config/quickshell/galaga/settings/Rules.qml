@@ -138,6 +138,7 @@ Singleton {
     // monitors from hyprctl monitors all -- enabled and not mirrors: w x h and rates are the current mode and its rates,
     // x, y, lw x lh -- where it is and how many logical px it spans (rotated -- swapped)
     property var mons: []
+    property var allMons: [] // every non-mirror output, disabled ones included (settings -> displays outputs)
     // the main one -- the one monScale and refresh apply to (demonshot reads them too): the built-in, even disabled
     // (lid shut in a dock), else the first. Remembered in store.main by MODEL (no model -- by port): on a desktop the
     // screen order changes as things plug in, and a cable moves to another port or a dock -- the scale must not land
@@ -156,6 +157,10 @@ Singleton {
                 const all = JSON.parse(text);
                 const f = all.find(m => /^(eDP|LVDS|DSI)/.test(m.name)) ?? all.find(m => !m.disabled);
                 root.first = f ? f.model.trim() || f.name : "";
+                root.allMons = all.filter(m => m.mirrorOf === "none").map(m => ({
+                    name: m.name, model: m.model.trim(), desc: m.description,
+                    w: m.width, h: m.height, disabled: !!m.disabled
+                }));
                 root.mons = all.filter(m => !m.disabled && m.mirrorOf === "none").map(m => {
                     const rates = [...new Set(m.availableModes.map(s => /(\d+)x(\d+)@([\d.]+)/.exec(s))
                         .filter(r => r && +r[1] === m.width && +r[2] === m.height).map(r => Math.round(+r[3])))].sort((a, b) => a - b);
@@ -163,7 +168,10 @@ Singleton {
                     return { name: m.name, model: m.model.trim(), desc: m.description, w: m.width, h: m.height, x: m.x, y: m.y, lw: t ? lh : lw, lh: t ? lw : lh,
                              transform: m.transform, scale: m.scale, hz: Math.round(m.refreshRate), rates: rates.length ? rates : [Math.round(m.refreshRate)] };
                 });
-                if (root.monWanted) root.monitor();
+                if (root.pendingEnable && root.mons.some(m => m.name === root.pendingEnable)) {
+                    root.pendingEnable = "";
+                    root.monitor(); // its saved place, scale and rate, now that it exists again
+                } else if (root.monWanted) root.monitor();
                 else root.settle();
             }
         }
@@ -252,6 +260,45 @@ Singleton {
         }
         store.outs = o;
         monitor();
+    }
+    function refreshMonitors() { if (!monProc.running) monProc.running = true; }
+    // outputs on/off (settings -> displays, shown only with more than one).
+    // Guards, in order: arrange off means hands off; the last enabled screen
+    // never goes off; the main screen never goes off from here at all -- it
+    // is the one settings is looking at, and turning it back on is always
+    // allowed. Turning an external off starts a 15 s revert: unless it is
+    // confirmed in settings, it comes back by itself, so a black screen is
+    // never the end of the story. Re-enabling goes through monitor() once
+    // the screen reads back, so its saved place, scale, resolution and
+    // rate return instead of a bare preferred mode
+    property string pendingDisable: "" // output awaiting confirmation, "" -- none
+    property string pendingEnable: ""
+    Timer {
+        id: disableRevert
+        interval: 15000
+        onTriggered: {
+            const name = root.pendingDisable;
+            root.pendingDisable = "";
+            if (name) root.setMonitorEnabled(name, true);
+        }
+    }
+    function confirmDisable() { pendingDisable = ""; disableRevert.stop(); }
+    function setMonitorEnabled(name, enabled) {
+        if (!store.manageMonitor) return;
+        const m = allMons.find(x => x.name === name);
+        if (!m || m.disabled === !enabled) return;
+        if (!enabled && (mons.length <= 1 || name === mon.name)) return;
+        const output = m.model && allMons.filter(x => x.model === m.model).length === 1 && m.desc ? `desc:${m.desc}` : m.name;
+        if (!enabled) {
+            hypr(`hl.monitor({ output = ${JSON.stringify(output)}, disabled = true })`);
+            pendingDisable = name;
+            disableRevert.restart();
+        } else {
+            if (pendingDisable === name) confirmDisable();
+            pendingEnable = name;
+            hypr(`hl.monitor({ output = ${JSON.stringify(output)}, mode = "preferred", position = "auto", scale = "auto" })`);
+        }
+        monReread.restart();
     }
     // settings -> displays "forget": forget the externals' places, scales and rates -- back to the hypr config (user.lua). The
     // shell's rules live in hypr until the config is re-read -- ask for that; the rest returns via configreloaded (shell.qml)

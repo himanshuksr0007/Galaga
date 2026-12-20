@@ -333,7 +333,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
   in screen, window or record mode.
 - [**Patrick Lino**](https://github.com/patricks-js/glyph-rice): the keybinds list
   on Super+/, and the systemd-inhibit leg of caffeine, and the per-workspace
-  tiling layout (dwindle or scrolling per desk, in settings -> windows).
+  tiling layout (dwindle or scrolling per desk, in settings -> windows), and
+  the monitor toggle — external outputs on and off in settings -> displays,
+  with a timed revert. The rest of that commit (a personal vpn wrapper and
+  local tweaks) was not taken.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
 - [**malievo**](https://github.com/malievo/glyph-rice): night light through
   hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented

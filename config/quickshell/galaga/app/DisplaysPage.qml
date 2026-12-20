@@ -25,7 +25,7 @@ Item {
     readonly property var names: Quickshell.screens.map(s => s.name)
     readonly property string mon: names.includes(pickMon) ? pickMon : names[0] ?? ""
     readonly property bool multi: names.length > 1
-    onActiveChanged: if (active) pickMon = Hyprland.focusedMonitor?.name ?? pickMon
+    onActiveChanged: if (active) { pickMon = Hyprland.focusedMonitor?.name ?? pickMon; Rules.refreshMonitors(); }
 
     readonly property var m: Rules.mons.find(x => x.name === pg.mon) ?? Rules.mon
     readonly property var w: Rules.want(m)
@@ -232,6 +232,52 @@ Item {
                         sub: "forget the externals' own places, scales, resolutions and rates"
                         divider: false
                         SetButton { label: "forget"; onHit: Rules.forget() }
+                    }
+                }
+            }
+
+            Column {
+                visible: Rules.allMons.length > 1
+                width: parent.width
+                spacing: 10
+                SetHead { text: "outputs" }
+                SetCard {
+                    Lb {
+                        visible: Rules.pendingDisable !== ""
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        px: 11
+                        color: Theme.red
+                        text: `${Rules.pendingDisable} is off — it comes back by itself shortly unless you keep it off`
+                    }
+                    Row {
+                        visible: Rules.pendingDisable !== ""
+                        topPadding: 8
+                        spacing: 12
+                        SetButton { label: "keep it off"; onHit: Rules.confirmDisable() }
+                        SetButton { label: "turn it back on"; onHit: Rules.setMonitorEnabled(Rules.pendingDisable, true) }
+                    }
+                    Repeater {
+                        model: Rules.allMons
+                        SetToggle {
+                            required property var modelData
+                            required property int index
+                            label: modelData.name
+                            sub: modelData.name === Rules.mon.name ? "main screen — stays on"
+                                : modelData.disabled ? "off" : `${modelData.w} × ${modelData.h}`
+                            on: !modelData.disabled
+                            divider: index < Rules.allMons.length - 1
+                            onFlip: want => Rules.setMonitorEnabled(modelData.name, want)
+                        }
+                    }
+                    Lb {
+                        visible: !Rules.store.manageMonitor
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        topPadding: 6
+                        px: 10.5
+                        color: Theme.red
+                        text: "arrange is off — outputs stay in your hypr config"
                     }
                 }
             }
