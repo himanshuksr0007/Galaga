@@ -44,6 +44,13 @@ from the bottom and un-deforms into the window, which stays parked and hidden
 until the warp completes and only then reappears. Every park path runs one entry point, `hypr/scripts/minimise.sh`; if the shell
 is down, the park is a plain park. Off, per piece, in Prefs → FEATURES.
 
+**Circle Shatter.** Closing a visible window — the red title-bar button,
+`Super` `Q`, `Alt` `F4` — disperses its snapshot as a grid of circular
+particles, each carrying its own piece of the window, flying outward and
+fading. Every such close runs one entry point, `hypr/scripts/close.sh`; if
+the shell is down or the effect is off, the close is a plain close.
+Minimised and background windows close plainly, as they always did.
+
 ![Quick settings](screenshots/quick.jpg)
 
 **Quick** (`Super` `A`, or the bar's toggles). Wi-Fi and Bluetooth pills, the mode

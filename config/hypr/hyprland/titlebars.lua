@@ -130,7 +130,7 @@ if loaded then pcall(function()
         fg_color = "rgb(000000)",
         size     = 16,
         icon     = "✖",
-        action   = "hyprctl dispatch 'hl.dsp.window.close()'",
+        action   = [[bash $HOME/.config/hypr/scripts/close.sh]], -- THE close entry point: Circle Shatter, plain close when the shell declines
     })
     hl.plugin.hyprbars.add_button({
         bg_color = "rgb(F2F2F2)", -- minimise: white

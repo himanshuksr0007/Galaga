@@ -89,6 +89,16 @@ local function minimise_active()
     hl.exec_cmd(vars.minimiseCmd)
 end
 
+-- Close: every Galaga-initiated close of a visible window converges on
+-- scripts/close.sh (vars.closeCmd): it offers the window to the galaga
+-- shell first, which snapshots it and shatters the ghost (Circle Shatter)
+-- while dispatching the close itself -- and when the shell does not take
+-- it, the script dispatches the plain close. The red title-bar button and
+-- Alt+F4's window branch run the same script.
+local function close_active()
+    hl.exec_cmd(vars.closeCmd)
+end
+
 -- peek at the minimised windows; restore one by focusing it there and moving it out
 -- (CTRL + SUPER + SHIFT + down moves it to the current workspace, or any move bind)
 local function toggle_minimised()
@@ -225,6 +235,7 @@ return {
     launch_app           = launch_app,
     toggle_special       = toggle_special,
     minimise_active      = minimise_active,
+    close_active         = close_active,
     toggle_minimised     = toggle_minimised,
     record               = record,
     resizer              = resizer,

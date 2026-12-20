@@ -270,6 +270,7 @@ Singleton {
             property bool genie: true      // minimise warps the window into the deck's minimised section (genie/Genie.qml); off -- a plain park
             // ---- the feature programme: one persisted toggle per feature (settings -> features). Off -- the feature is fully inert ----
             property bool featGenieBack: true  // restore expands the park-time snapshot back out of the minimised section (genie/Genie.qml)
+            property bool featShatter: true    // Circle Shatter: a visible window's close disperses its snapshot as circular particles (shatter/Shatter.qml); off -- a plain close
             property bool featEdges: true      // reactive galaga edges: music VU, charging fill, focus drain (galaga/Galaga.qml)
             property bool featExpose: true     // all-windows exposé of the current desktop (expose/Expose.qml)
             property bool featLockMedia: true  // media controls + notification summary on the session lock (lock/LockFace.qml)

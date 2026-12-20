@@ -27,6 +27,7 @@ import "polkit"
 import "power"
 import "quick"
 import "settings"
+import "shatter"
 import "shot"
 import "snap"
 import "switcher"
@@ -305,6 +306,7 @@ ShellRoot {
     } }
     Switcher { id: switcher }
     Genie {}
+    Shatter {}
     property bool liveTextOpen: false
     LazyLoader {
         active: Theme.state.featLiveText

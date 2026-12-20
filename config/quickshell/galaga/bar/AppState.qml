@@ -79,6 +79,10 @@ Item {
     function quit() {
         after.restart();
         if (quitCommand.length) { Quickshell.execDetached(quitCommand); return; }
-        if (win) Hyprland.dispatch(`hl.dsp.window.close({ window = "address:0x${win.address}" })`);
+        // a visible window's quit goes through Circle Shatter first (the
+        // same canonical close the keybinds use); minimised/background and
+        // preset shutdowns never animate -- ShatterLink declines them
+        if (win && !(ShatterLink.handler && ShatterLink.handler(win.address)))
+            Hyprland.dispatch(`hl.dsp.window.close({ window = "address:0x${win.address}" })`);
     }
 }

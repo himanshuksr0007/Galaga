@@ -170,7 +170,7 @@ hl.bind(vars.kbPinWindow, hl.dsp.window.pin())
 hl.bind(vars.kbWindowFullscreen, hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(vars.kbWindowBorderedFullscreen, hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind(vars.kbToggleWindowFloating, fn.toggle_floating_centered) -- float centred at a sane size, not at tiled size
-hl.bind(vars.kbCloseWindow, hl.dsp.window.close())
+hl.bind(vars.kbCloseWindow, fn.close_active) -- scripts/close.sh: Circle Shatter, plain close when the shell declines
 hl.bind("ALT + F4", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/altf4.sh")) -- windows-style: close the window; on the desktop -- the power menu
 hl.bind(vars.kbMinimiseWindow, fn.minimise_active) -- the white title-bar button does the same
 hl.bind(vars.kbMinimisedWs, fn.toggle_minimised)

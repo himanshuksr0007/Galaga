@@ -96,7 +96,8 @@ Item {
                 SetHead { text: "genie" }
                 SetCard {
                     SetToggle { label: "genie · minimise"; on: Theme.state.genie; onFlip: want => Theme.state.genie = want }
-                    SetToggle { label: "genie · restore"; on: Theme.state.featGenieBack; divider: false; onFlip: want => Theme.state.featGenieBack = want }
+                    SetToggle { label: "genie · restore"; on: Theme.state.featGenieBack; onFlip: want => Theme.state.featGenieBack = want }
+                    SetToggle { label: "circle shatter · close"; on: Theme.state.featShatter; divider: false; onFlip: want => Theme.state.featShatter = want }
                 }
             }
 

@@ -216,12 +216,12 @@ hl.layer_rule({ match = { namespace = "demonshot-.*" }, no_anim = true })
 -- galaga: OSD strips, island, quick settings and its own modules draw their own appearance -- the compositor stays out of it (and does not slow the OSD);
 -- the power menu has no animation of its own -- a soft fade
 hl.layer_rule({ match = { namespace = "galaga-power" }, animation = "fade" })
-hl.layer_rule({ match = { namespace = "galaga-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|hot|cal|wall|back|binds|mirror|note|genie)" }, no_anim = true })
--- genie is in that list for a reason beyond tidiness: its full-screen ghost
--- overlay unmaps the moment a restore hands off to the real window, and
+hl.layer_rule({ match = { namespace = "galaga-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|hot|cal|wall|back|binds|mirror|note|genie|shatter)" }, no_anim = true })
+-- genie and shatter are in that list for a reason beyond tidiness: their
+-- full-screen ghost overlays unmap the moment the effect hands off, and
 -- without no_anim Hyprland plays layersOut (slide, speed 3) + fadeLayers on
 -- the dying overlay -- the ghost's final frame sliding up and fading over
--- the settled window for ~250 ms. The warp is the animation; the layer
+-- the settled window for ~250 ms. The effect is the animation; the layer
 -- itself must map and unmap instantly.
 -- A frozen capture must map exactly over its source.
 hl.layer_rule({ match = { namespace = "galaga-inspect" }, no_anim = true })

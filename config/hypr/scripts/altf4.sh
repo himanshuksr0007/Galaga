@@ -17,7 +17,8 @@ qsc() { qs -p "$HOME/.config/quickshell/galaga" ipc call "$@"; }
 if [ "$(qsc power shown 2>/dev/null | tr -d '[:space:]')" = "true" ]; then
     qsc power toggle >/dev/null 2>&1
 elif hyprctl activewindow -j 2>/dev/null | jq -e '.address' >/dev/null 2>&1; then
-    hyprctl dispatch "hl.dsp.window.close()" >/dev/null 2>&1
+    # the same close entry point as super+q (Circle Shatter, plain fallback)
+    bash "$HOME/.config/hypr/scripts/close.sh" >/dev/null 2>&1
 else
     qsc power toggle >/dev/null 2>&1
 fi
