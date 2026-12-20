@@ -281,7 +281,7 @@ PanelWindow {
                 Ring { anchors { fill: parent; margins: 12 } f: root.buds ? root.buds.battery : Sys.muted ? 0 : Sys.vol }
                 Column {
                     anchors.centerIn: parent
-                    Icon { anchors.horizontalCenter: parent.horizontalCenter; text: root.buds ? "\u{F02CB}" : Sys.muted ? "\u{F075F}" : "\u{F057E}"; font.pixelSize: 30 }
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; text: Sys.volIcon; font.pixelSize: 30 }
                     Num { anchors.horizontalCenter: parent.horizontalCenter; topPadding: lead + 8; text: Math.round((root.buds ? root.buds.battery : Sys.muted ? 0 : Sys.vol) * 100); font.pixelSize: 54 }
                     Lb {
                         anchors.horizontalCenter: parent.horizontalCenter

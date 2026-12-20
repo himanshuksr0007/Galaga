@@ -21,7 +21,7 @@ Singleton {
     // ---- sound ----
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var mic: Pipewire.defaultAudioSource
-    PwObjectTracker { objects: [root.sink, root.mic] }
+    PwObjectTracker { objects: root.effOut && root.effOut !== root.sink ? [root.sink, root.mic, root.effOut] : [root.sink, root.mic] }
     readonly property real vol: sink?.audio?.volume ?? 0
     readonly property bool muted: sink?.audio?.muted ?? true
     readonly property bool micOn: !(mic?.audio?.muted ?? true)
@@ -59,6 +59,29 @@ Singleton {
     // the output sound actually comes out of: the device the chain feeds
     // when the chain is the default, the default itself otherwise
     readonly property var effOut: sink === Eq.node ? Eq.engaged : sink
+    // the bar/home sound glyph follows the device sound actually leaves
+    // through: headphones when that device says so, speaker otherwise.
+    // Detection is best-effort over WirePlumber properties and degrades to
+    // the speaker glyph; a bluetooth output only counts when its address
+    // matches a connected audio device, so connected buds do not light the
+    // icon while sound goes to the speakers
+    readonly property bool headphones: {
+        const s = effOut;
+        if (!s) return false;
+        const p = s.properties ?? ({});
+        const icon = String(p["device.icon-name"] || p["device.icon_name"] || p["media.icon-name"] || "").toLowerCase();
+        const form = String(p["device.form-factor"] || "").toLowerCase();
+        if (/headphone|headset|hands-?free|earbud/.test(icon) || /headphone|headset|hands-?free|earbud/.test(form)) return true;
+        const meta = [s.name, s.description, s.nickname, p["device.profile.description"], p["device.profile.name"]]
+            .filter(Boolean).join(" ").toLowerCase();
+        if (/(?:^|[^a-z])(headphones?|headset|earphones?|earbuds?|airpods|buds)(?:$|[^a-z])/.test(meta)) return true;
+        if (s.name?.startsWith("bluez_output.")) {
+            const bt = Bluetooth.devices.values.find(d => d.connected && s.name.includes(d.address.replace(/:/g, "_")));
+            if (bt && (bt === buds || /head|ear|bud|pod/.test(`${bt.icon} ${bt.deviceName} ${bt.name}`.toLowerCase()))) return true;
+        }
+        return false;
+    }
+    readonly property string volIcon: headphones ? (muted ? "\u{F07CE}" : "\u{F02CB}") : (muted ? "\u{F075F}" : "\u{F057E}")
     onEffOutChanged: if (effOut && !/^bluez_output/.test(effOut.name)) homeSink = effOut.name
     onBtOutsChanged: btAuto()
     function btAuto() {
