@@ -53,6 +53,61 @@ Item {
             Column {
                 width: parent.width
                 spacing: 10
+                SetHead { text: "layout" }
+                SetCard {
+                    SetPick {
+                        label: "default layout"
+                        opts: ["dwindle", "scrolling"]
+                        cur: Rules.layoutName(Rules.store.defaultLayout) === "scrolling" ? 1 : 0
+                        seg: 92
+                        onPicked: i => Rules.setDefaultLayout(["dwindle", "scrolling"][i])
+                    }
+                    Lb {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        topPadding: 10
+                        px: 10.5
+                        text: "scrolling tiles a desk's windows in columns you scroll through. tap a desk to switch it; switching retiles it at once."
+                    }
+                    Row {
+                        topPadding: 12
+                        spacing: 8
+                        Repeater {
+                            model: 10
+                            Rectangle {
+                                id: lchip
+                                required property int index
+                                readonly property int ws: index + 1
+                                readonly property bool scr: Rules.wsLayout(ws) === "scrolling"
+                                width: 42
+                                height: 42
+                                radius: Theme.corner(21)
+                                color: scr ? Theme.fg : Theme.s2
+                                border { width: 1; color: scr ? Theme.fg : Theme.s3 }
+                                Behavior on color { ColorAnimation { duration: Theme.t } }
+                                Lb {
+                                    anchors.centerIn: parent
+                                    text: lchip.ws
+                                    px: 12
+                                    color: lchip.scr ? Theme.ink : Theme.grey
+                                }
+                                TapHandler { onTapped: Rules.setWsLayout(lchip.ws, lchip.scr ? "dwindle" : "scrolling") }
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            }
+                        }
+                    }
+                    Lb {
+                        topPadding: 8
+                        px: 10
+                        color: Theme.mute
+                        text: "filled — scrolling · plain — dwindle"
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: 10
                 SetHead { text: "windows" }
                 Lb { text: `hyprland · gaps ${gIn.v} / ${gOut.v} · border ${bord.v} · rounding ${rnd.v} · panels ${pan.v} %`; px: 11; color: Theme.mute }
                 ScreenMock {

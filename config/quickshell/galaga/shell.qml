@@ -393,6 +393,7 @@ ShellRoot {
         Rules.monitor();
         Rules.input();
         Rules.motion();
+        Rules.layout(); // eval'd workspace rules die with a config reload; re-apply with the rest
         Theme.apply(true); // startup and config reload: force the blur repair too
     }
     // a burst of reloads (autosave, git checkout touching several files) coalesces into one re-apply --

@@ -50,6 +50,8 @@ Singleton {
             property bool blur: true
             property bool shadow: true
             property bool motion: true
+            property string defaultLayout: "dwindle" // tiling layout (settings -> windows): "dwindle" as shipped, or "scrolling"
+            property var wsLayouts: ({})             // per-desk override: desk id (as string) -> layout; missing -- the default
             property bool ultra: false   // battery saver mode (setMode 0; the key keeps its old name): 60 Hz and no decorations on top of the settings
             property bool game: false    // game mode, like caelestia: no animations, blur, shadows, gaps or rounding, tearing (Theme.apply)
             // what game mode keeps (settings -> windows -> in a game); tearing is always on in it (Isaqdn03's choices)
@@ -107,6 +109,30 @@ Singleton {
     }
 
     function hypr(lua) { Quickshell.execDetached(["hyprctl", "eval", lua]); }
+
+    // tiling layout per desk (settings -> windows). Only the two known names
+    // ever reach the lua string; anything else in the store reads as dwindle.
+    // A rule for a desk that does not exist yet is fine and does not keep it
+    // alive -- no persistent flag, desks still come and go. shell.qml calls
+    // layout() inside hypr(), so a config reload (which drops eval'd rules)
+    // re-applies it
+    readonly property var layouts: ["dwindle", "scrolling"]
+    function layoutName(v) { return layouts.includes(v) ? v : "dwindle"; }
+    function wsLayout(n) { return layoutName((store.wsLayouts ?? ({}))[String(n)] ?? store.defaultLayout); }
+    function layout() {
+        let lua = `hl.config({ general = { layout = "${layoutName(store.defaultLayout)}" } })`;
+        for (let i = 1; i <= 10; i++)
+            lua += `; hl.workspace_rule({ workspace = "${i}", layout = "${wsLayout(i)}" })`;
+        hypr(lua);
+    }
+    function setDefaultLayout(v) { store.defaultLayout = layoutName(v); layout(); }
+    function setWsLayout(n, v) {
+        const o = Object.assign({}, store.wsLayouts);
+        if (layoutName(v) === layoutName(store.defaultLayout)) delete o[String(n)];
+        else o[String(n)] = layoutName(v);
+        store.wsLayouts = o;
+        layout();
+    }
 
     // monitors from hyprctl monitors all -- enabled and not mirrors: w x h and rates are the current mode and its rates,
     // x, y, lw x lh -- where it is and how many logical px it spans (rotated -- swapped)
