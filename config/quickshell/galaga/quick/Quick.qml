@@ -231,12 +231,12 @@ PanelWindow {
                         Tile { icon: "\u{F001D}"; name: "airplane"; on: Sys.air; onClicked: Sys.toggleAir() }
                         Tile { icon: "\u{F0176}"; name: "caffeine"; on: Sys.caffeine; onClicked: Sys.caffeine = !Sys.caffeine }
                         Tile { icon: on ? "\u{F036C}" : "\u{F036D}"; name: "mic"; on: Sys.micOn; onClicked: Sys.toggleMic() }
-                        Tile { icon: "\u{F044A}"; name: "record"; on: Sys.rec; picked: root.pick === "rec"; onClicked: { if (!Sys.rec && Theme.state.recArea) root.close(); Sys.toggleRec(); } onMenu: root.pick = picked ? "" : "rec" }
+                        Tile { icon: "\u{F044A}"; name: "record"; on: Sys.recording; picked: root.pick === "rec"; onClicked: { if (!Sys.recording && Theme.state.recArea) root.close(); Sys.toggleRec(); } onMenu: root.pick = picked ? "" : "rec" }
                         Tile { icon: "\u{F0483}"; name: "vpn"; on: Sys.vpn; onClicked: Sys.toggleVpn() }
                         Tile { icon: "\u{F050E}"; name: "dark"; on: !Theme.light; onClicked: { Theme.state.themeMode = 0; Theme.setLight(!Theme.light); } }
                     }
 
-                    Rec { width: parent.width; open: root.pick === "rec"; onStart: { if (!Sys.rec && Theme.state.recArea) root.close(); Sys.toggleRec(); } }
+                    Rec { width: parent.width; open: root.pick === "rec"; onStart: { if (!Sys.recording && Theme.state.recArea) root.close(); Sys.toggleRec(); } }
 
                     Slider { id: briSl; icon: "\u{F00E0}"; visible: Sys.panelBriExternal ? Backlight.ddcOk : Sys.hasBri; value: Sys.panelBri; onMoved: v => Sys.setPanelBri(v) }
                     Slider { id: volSl; icon: Sys.muted ? "\u{F075F}" : "\u{F057E}"; value: Sys.muted ? 0 : Sys.vol; onMoved: v => Sys.setVol(v); picked: root.pick === "out"; onMenu: root.pick = picked ? "" : "out" }

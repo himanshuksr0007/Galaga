@@ -303,6 +303,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**SenulMapa**](https://github.com/SenulMapa/glyph-rice): the lock length-hiding idea, the
   portrait scale fix, the monitor/input guards.
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.
+- [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
+  [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
+  with started/saved/failed notices and a cancelled region pick staying silent.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
 

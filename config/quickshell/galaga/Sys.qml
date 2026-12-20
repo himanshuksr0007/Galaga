@@ -40,7 +40,7 @@ Singleton {
     GlobalShortcut { appid: "shell"; name: "volDown"; description: "volume -"; onPressed: root.stepVol(-1) }
     // someone is listening to the microphone -- the center of the bar mark turns red
     PwNodeLinkTracker { id: micUse; node: root.mic }
-    readonly property bool live: rec || micUse.linkGroups.length > 0
+    readonly property bool live: recording || micUse.linkGroups.length > 0
 
     // ---- a bluetooth output takes over when it connects, and hands
     // back when it goes. A bluez sink that appears becomes the output,
@@ -106,7 +106,7 @@ Singleton {
     property bool air: false
     Process {
         id: recPoll
-        command: ["pgrep", "-f", "^gpu-screen-recorder"]
+        command: ["pgrep", "-f", "^gpu-screen-recorder( |$)"]
         stdout: StdioCollector { onStreamFinished: root.rec = text.trim().length > 0 }
     }
     Timer { running: true; repeat: true; interval: Theme.sysPollMs; triggeredOnStart: true; onTriggered: recPoll.running = true }
@@ -134,11 +134,70 @@ Singleton {
         const a = ["", "default_output", "default_input", "default_output|default_input"][st.recAudio];
         return `-f ${st.recFps} -q ${["medium", "high", "very_high", "ultra"][st.recQuality]} -cursor ${st.recCursor ? "yes" : "no"}` + (a ? ` -a "${a}"` : "");
     }
-    // second time -- stop. Region -- slurp; selection canceled -- gsr does not start, rec fixes the polling
+    // recording runs detached under a wrapper that watches it: the wrapper survives a
+    // shell restart/crash (a Quickshell Process child would be SIGKILLed with the shell,
+    // losing the mp4), announces started only once the recorder survived a moment, and
+    // announces saved/failed from its exit code and stderr. rec stays the poll truth;
+    // recMine covers the gap until the poll first sees our recorder (or gives up)
+    property bool recMine: false
+    readonly property bool recording: rec || recMine || recDelay.running
+    property var recTarget: []
+    function startRecording(delaySec, target) {
+        if (recording) return false; // never stack a second recorder on a running/pending one
+        recTarget = target;
+        if (delaySec > 0) { recDelay.interval = delaySec * 1000; recDelay.restart(); }
+        else launchRecording();
+        return true;
+    }
+    function launchRecording() {
+        recMine = true;
+        recMineT.restart();
+        Quickshell.execDetached(["sh", "-c",
+            'd="$(xdg-user-dir VIDEOS)"; mkdir -p "$d"; err="${XDG_RUNTIME_DIR:-/tmp}/galaga-rec.err"; : >"$err"; '
+            + '(trap - INT; exec gpu-screen-recorder "$@" ' + recArgs() + ' -o "$d/rec-$(date +%F_%H-%M-%S).mp4") 2>"$err" & pid=$!; '
+            + 'sleep 0.8; kill -0 $pid 2>/dev/null && notify-send -a Galaga "Recording." "ctrl+alt+r -- stop"; '
+            + 'wait $pid; rc=$?; '
+            + 'if [ $rc -eq 0 ]; then notify-send -a Galaga "Recording saved." ""; '
+            + 'else notify-send -a Galaga "Recording failed." "$(tail -3 "$err" | tail -c 300)"; fi',
+            "sh", ...recTarget]);
+        if (!recPoll.running) recPoll.running = true;
+    }
+    Timer {
+        id: recDelay
+        onTriggered: root.launchRecording()
+    }
+    // our recorder either shows up in the poll (rec takes over) or it failed: either way
+    // the optimistic flag ends. Poll cadence is Theme.sysPollMs, so allow two rounds
+    Timer {
+        id: recMineT
+        interval: Theme.sysPollMs * 2 + 2000
+        onTriggered: root.recMine = false
+    }
+    onRecChanged: if (rec) { recMine = false; recMineT.stop(); }
+    // region pick as its own process: a cancelled slurp starts nothing, flips
+    // nothing and notifies nothing -- the old shell line left a false red dot
+    Process {
+        id: slurpProc
+        command: ["slurp", "-f", "%wx%h+%x+%y"]
+        stdout: StdioCollector { onStreamFinished: slurpProc.sel = text.trim() }
+        property string sel: ""
+        onExited: code => {
+            if (code === 0 && /^\d+x\d+\+-?\d+\+-?\d+$/.test(sel))
+                root.startRecording(0, ["-w", "region", "-region", sel]);
+            else if (!recPoll.running)
+                recPoll.running = true;
+        }
+    }
+    // second time -- stop; a pending delay cancels instead of starting
     function toggleRec() {
-        const w = Theme.state.recArea ? `-w region -region "$(slurp -f %wx%h+%x+%y)"` : `-w ${Hyprland.focusedMonitor?.name ?? "screen"}`;
-        sh(`pkill -INT -f '^gpu-screen-recorder' || exec gpu-screen-recorder ${w} ${recArgs()} -o "$(xdg-user-dir VIDEOS)/rec-$(date +%F_%H-%M-%S).mp4"`);
-        rec = !rec;
+        if (recDelay.running) { recDelay.stop(); return; }
+        if (slurpProc.running) return;
+        if (recording) {
+            sh("pkill -INT -f '^gpu-screen-recorder( |$)'");
+            return;
+        }
+        if (Theme.state.recArea) slurpProc.running = true;
+        else startRecording(0, ["-w", Hyprland.focusedMonitor?.name ?? "screen"]);
     }
     function toggleNight() { Rules.store.night = !night; Rules.night(); }
     function toggleAir() { Quickshell.execDetached(["rfkill", air ? "unblock" : "block", "all"]); air = !air; }

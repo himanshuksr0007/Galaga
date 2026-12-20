@@ -101,9 +101,10 @@ Scope {
         aim.snap = true;
         aim.shown = false;
         if (shotRec) {
-            const g = full ? `-w ${scr.name}` : `-w region -region ${w}x${h}+${x}+${y}`;
-            Quickshell.execDetached(["sh", "-c", `sleep ${delays[delay]}; notify-send -a "shot · rec" "Recording." "ctrl+alt+r -- stop"; `
-                + `gpu-screen-recorder ${g} ${Sys.recArgs()} -o "$(xdg-user-dir VIDEOS)/rec-$(date +%F_%H-%M-%S).mp4"`]);
+            if (!Sys.startRecording(delays[delay], full ? ["-w", scr.name] : ["-w", "region", "-region", `${w}x${h}+${x}+${y}`])) {
+                shotRec = false; // already recording: no red flash for a start that never happened
+                return;
+            }
             return fx.restart();
         }
         // without a timer we cut the frozen frame -- what you saw is what you shot; with a timer we capture the live screen
