@@ -299,7 +299,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
   notice, the shell keeper that brings it back after a crash, the installer spinner and log, and the game-mode
-  and quick-outputs ports below.
+  and quick-outputs ports below, and display resolution — a scale XWayland
+  follows, so games render smaller, per screen in settings -> displays.
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
   tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section

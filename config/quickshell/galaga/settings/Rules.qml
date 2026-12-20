@@ -33,9 +33,10 @@ Singleton {
             id: adapter
             // Display
             property real monScale: 0      // 0 -- auto, hypr decides
+            property real monRes: 0        // resolution: a scale XWayland follows too, so games render smaller; 0 -- off, monScale applies. Picking one clears the other
             property int refresh: 0        // 0 -- the screen's highest rate, like mode = "highres" in hyprland.lua
             property string main: ""       // whose monScale and refresh are (Rules.mon); empty -- the first monitor read decides
-            // the other screens, if settings touched them, by Rules.key: { "TS2700-S6-1": { scale: 1, refresh: 144, pos: [-560, -1440] } };
+            // the other screens, if settings touched them, by Rules.key: { "TS2700-S6-1": { scale: 1, res: 0, refresh: 144, pos: [-560, -1440] } };
             // pos is relative to the main screen, which then sits at 0x0
             property var outs: ({})
             property int brightness: 62
@@ -175,11 +176,13 @@ Singleton {
     function key(m) { return m.model && mons.filter(x => x.model === m.model).length === 1 ? m.model : m.name; }
     // a screen's own entry; by name -- the entry of a twin currently alone (its key became the model)
     function out(m) { return store.outs[key(m)] ?? store.outs[m.name]; }
-    // what is chosen for a screen: scale (0 -- auto) and refresh
+    // what is chosen for a screen: scale (0 -- auto), resolution (0 -- off)
+    // and refresh. Resolution and scale exclude each other: res is a scale
+    // XWayland follows, scale is one it ignores (see monitor())
     function want(m) {
-        if (m.name === mon.name) return { scale: store.monScale, refresh: refreshHz };
+        if (m.name === mon.name) return { scale: store.monScale, res: store.monRes, refresh: refreshHz };
         const o = out(m);
-        return { scale: o?.scale ?? m.scale, refresh: o?.refresh ?? m.hz };
+        return { scale: o?.scale ?? m.scale, res: o?.res ?? 0, refresh: o?.refresh ?? m.hz };
     }
     // the hypr rule for a screen. It replaces the config's rule entirely -- the mode (current resolution) and the
     // rotation are carried as they are. Externals sit at pos relative to the main, the main then at 0x0: on auto hypr
@@ -191,7 +194,7 @@ Singleton {
         const at = own ? (mons.some(x => x.name !== m.name && out(x)?.pos) ? "0x0" : "auto") : pos ? `${pos[0]}x${pos[1]}` : "auto";
         const output = key(m) !== m.name && m.desc ? `desc:${m.desc}` : m.name;
         return `hl.monitor({ output = ${JSON.stringify(output)}, mode = "${m.w}x${m.h}@${own ? hz : w.refresh}", position = "${at}", `
-             + `scale = ${w.scale || '"auto"'}, transform = ${m.transform} })`;
+             + `scale = ${w.res || w.scale || '"auto"'}, transform = ${m.transform} })`;
     }
     // the main and the externals from outs -- in one eval, the main first: the rest stand relative to it. fresh -- re-read
     // first (a screen was plugged in): a burst of screensChanged collapses into one read 500 ms later, and the reply
@@ -208,17 +211,35 @@ Singleton {
         if (!store.main && first) store.main = first;
         const ms = mons.filter(m => m.name === mon.name || out(m)).sort((a, b) => (b.name === mon.name) - (a.name === mon.name));
         if (ms.length) hypr(ms.map(rule).join("\n"));
+        // one XWayland switch for every screen: a hand-picked scale only sizes
+        // apps, X apps (most games) ignore it and stay at full resolution.
+        // Resolution on any ruled screen, or auto scale, lets them follow the
+        // scale instead -- games render smaller, old apps keep their size.
+        // A screen with no outs entry follows the config catch-all; its
+        // resolution is unknown here and does not count
+        const looks = ms.map(want);
+        hypr(`hl.config({ xwayland = { force_zero_scaling = ${!looks.some(l => l.res) && looks.some(l => l.scale > 1)} } })`);
         monReread.restart();
     }
-    // settings -> displays: scale (0 -- auto) or refresh of the screen name. The main -- monScale and refresh, an external --
-    // outs (place). A scale changes the size -- settle fixes the edge to the neighbour after the re-read
+    // settings -> displays: scale (0 -- auto), resolution (0 -- off) or refresh
+    // of the screen name. The main -- monScale/monRes and refresh, an external --
+    // outs (place). Resolution and scale clear each other; turning resolution
+    // off resets scale to auto. A size change -- settle fixes the edge to the
+    // neighbour after the re-read
     function set(name, k, v) {
         const m = mons.find(x => x.name === name);
         if (!m) return;
-        if (m.name !== mon.name) return place(name, m.x, m.y, { [k]: v });
-        store[k === "scale" ? "monScale" : "refresh"] = v;
+        const extra = k === "res" ? { res: v, scale: 0 } : k === "scale" ? { scale: v, res: 0 } : { [k]: v };
+        if (m.name !== mon.name) return place(name, m.x, m.y, extra);
+        if (k === "res") { store.monRes = v; store.monScale = 0; }
+        else if (k === "scale") { store.monScale = v; store.monRes = 0; }
+        else store.refresh = v;
         monitor();
     }
+    // arrange turned off in settings: hand XWayland back its default, so a
+    // resolution picked earlier does not leave X apps following a scale the
+    // shell no longer drives
+    function xwaylandRestore() { hypr(`hl.config({ xwayland = { force_zero_scaling = true } })`); }
     // screen name -- at x, y (hypr logical px), extra -- its fields in outs. Every external is pinned with an explicit pos
     // relative to the main where it stands: a rule without a position would let hypr auto-place it and the neighbours shift
     function place(name, x, y, extra) {
@@ -282,7 +303,7 @@ Singleton {
     }
     readonly property var rates: mon.rates.length ? mon.rates : [60, 120]
     readonly property int refreshHz: store.refresh ? rates.reduce((a, b) => Math.abs(b - store.refresh) < Math.abs(a - store.refresh) ? b : a) : rates[rates.length - 1]
-    readonly property real scale: store.monScale || mon.scale || 1 // what is actually set, including with auto
+    readonly property real scale: store.monRes || store.monScale || mon.scale || 1 // what is actually set, including with auto
     readonly property var scales: ["auto", "1", "1.25", "1.5", "2"]
     function windows() {
         const s = store;

@@ -5,6 +5,7 @@ import qs
 import qs.components
 import qs.services
 import qs.settings
+import "../settings/sizes.js" as Sizes
 
 // displays: the screens as hypr placed them (click or left/right -- choose);
 // everything below is the chosen one's: brightness (the built-in's), logical
@@ -173,10 +174,39 @@ Item {
                 SetHead { text: "screen" }
                 SetCard {
                     SetPick {
+                        label: "resolution"
+                        seg: 72
+                        opts: Sizes.sizes(pg.m.w, pg.m.h).map(s => s.scale ? `${s.h}p` : "full")
+                        cur: Math.max(0, Sizes.sizes(pg.m.w, pg.m.h).findIndex(s => Math.abs(s.scale - pg.w.res) < 1e-4))
+                        onPicked: i => Rules.set(pg.m.name, "res", Sizes.sizes(pg.m.w, pg.m.h)[i].scale)
+                    }
+                    Lb {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        topPadding: 4
+                        px: 10.5
+                        text: pg.w.res
+                            ? `${Math.round(pg.m.w / pg.w.res)} × ${Math.round(pg.m.h / pg.w.res)} — games draw fewer pixels and everything gets bigger`
+                            : "lower — games draw fewer pixels and everything gets bigger. scale below leaves games sharp, but some old X apps stay small"
+                    }
+                    Lb {
+                        visible: !Rules.store.manageMonitor
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        topPadding: 6
+                        px: 10.5
+                        color: Theme.red
+                        text: "arrange is off — resolution and scale wait until it is on"
+                    }
+                    SetPick {
                         label: "scale"
-                        opts: Rules.scales
-                        cur: pg.w.scale ? Rules.scales.indexOf(String(pg.w.scale)) : 0
-                        onPicked: i => Rules.set(pg.m.name, "scale", i ? +Rules.scales[i] : 0)
+                        opts: pg.w.res ? ["off"].concat(Rules.scales) : Rules.scales
+                        cur: pg.w.res ? 0 : pg.w.scale ? Rules.scales.indexOf(String(pg.w.scale)) : 0
+                        onPicked: i => {
+                            if (pg.w.res && i === 0) return;
+                            const j = pg.w.res ? i - 1 : i;
+                            Rules.set(pg.m.name, "scale", j ? +Rules.scales[j] : 0);
+                        }
                     }
                     SetPick {
                         label: "hz"
@@ -199,7 +229,7 @@ Item {
                     SetRow {
                         visible: Object.keys(Rules.store.outs).length > 0
                         label: "hypr config"
-                        sub: "forget the externals' own places, scales and rates"
+                        sub: "forget the externals' own places, scales, resolutions and rates"
                         divider: false
                         SetButton { label: "forget"; onHit: Rules.forget() }
                     }
@@ -215,7 +245,7 @@ Item {
                         label: "arrange screens"
                         on: Rules.store.manageMonitor
                         divider: false
-                        onFlip: want => { Rules.store.manageMonitor = want; if (want) Rules.monitor(true); }
+                        onFlip: want => { Rules.store.manageMonitor = want; if (want) Rules.monitor(true); else Rules.xwaylandRestore(); }
                     }
                     Lb {
                         width: parent.width
