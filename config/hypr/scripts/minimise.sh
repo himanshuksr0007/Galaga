@@ -5,8 +5,8 @@
 # per window. Minimise in Hyprland = park on special:minimized.
 #
 # Before parking, the window is offered to the galaga shell (genie/Genie.qml):
-# it snapshots the window's pixels and warps them down into the deck's
-# minimised section -- the genie effect. The shell takes ownership of the park
+# it snapshots the window's pixels and warps them down past the bottom edge
+# of the screen, neck bent toward the deck's minimised section -- the genie. The shell takes ownership of the park
 # by answering "go" to the IPC call; it then captures, shows the ghost, and
 # dispatches the park itself (with its own fallback timer, so the park lands
 # even if the snapshot fails). ANY other outcome -- galaga not the running

@@ -15,8 +15,8 @@ Scope {
     property var on: null // the screen where it is open
     function toggle() { on = on ? null : Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]; }
 
-    // "min" (minimised windows) is a fixed section at the right end: a state file saved before
-    // it existed does not list it, so it is appended when missing rather than staying invisible
+    // "min" (minimised windows) sits wherever the configured order puts it: a state file saved
+    // before it existed does not list it, so it is appended when missing rather than staying invisible
     readonly property var ids: { const l = Theme.state.deck.filter(id => Theme.decks.includes(id)); if (!l.includes("min")) l.push("min"); return l; }
     // section height in layout pixels; the lyrics block grows every
     // section together, only while its toggle is on and media is present
@@ -413,6 +413,49 @@ Scope {
                     id: minSec
                     width: 184
                     height: root.h
+
+                    // publish this section's live geometry for the genie (GenieLink.minRects):
+                    // the actual item, in global logical px, at its RESTING position -- the
+                    // panel's slide offset is excluded by mapping into the panel (whose own
+                    // resting origin in the window is (panel.x, 0)), so the centre x the
+                    // neck bends toward is the section's layout slot whether the deck is
+                    // open or slid away (the warp's Y is the screen's bottom edge, never
+                    // this section's Y). The
+                    // window is bottom-anchored and centred, so its origin on the desktop
+                    // is derived from the screen and the window's implicit size (the
+                    // DropDeck pattern); layout px inside the stage become logical px
+                    // through Theme.s. Republished on every geometry change, so reordering
+                    // sections in settings moves the genie bend with no restart.
+                    function report() {
+                        const scr = win.modelData;
+                        if (!scr || !(width > 0) || !(height > 0)) return;
+                        const p = mapToItem(panel, 0, 0);
+                        const s = Theme.s;
+                        GenieLink.setMinRect(scr.name, {
+                            x: scr.x + (scr.width - win.implicitWidth) / 2 + (panel.x + p.x) * s,
+                            y: scr.y + scr.height - win.implicitHeight + p.y * s,
+                            w: width * s,
+                            h: height * s
+                        }, minSec);
+                    }
+                    Component.onCompleted: { report(); Qt.callLater(report); }
+                    Component.onDestruction: GenieLink.dropMinRect(win.modelData?.name, minSec)
+                    onXChanged: report()
+                    onYChanged: report()
+                    onWidthChanged: report()
+                    onHeightChanged: report()
+                    Connections {
+                        target: panel
+                        function onXChanged() { minSec.report(); }
+                        function onWidthChanged() { minSec.report(); }
+                        function onHeightChanged() { minSec.report(); }
+                    }
+                    Connections {
+                        target: win
+                        function onImplicitWidthChanged() { minSec.report(); }
+                        function onImplicitHeightChanged() { minSec.report(); }
+                        function onVisibleChanged() { Qt.callLater(minSec.report); }
+                    }
 
                     // right-click menu state: which parked window it acts on, and how
                     // far down the section it opens (kept inside the section)

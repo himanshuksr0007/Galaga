@@ -37,9 +37,11 @@ rates, the player — and, last, the minimised section your parked windows wait 
 
 **Genie.** Minimise is not real in Hyprland, so the rice fakes it beautifully: the white
 title-bar button (or `Super` `Alt` `M`) parks the window on a hidden workspace, and the
-shell warps a snapshot of it — macOS magic-lamp style, neck at the deck — into the deck's
-minimised section. Click the parked row and the snapshot expands back over the live
-window. Every park path runs one entry point, `hypr/scripts/minimise.sh`; if the shell
+shell warps a snapshot of it — the Windows genie deformation, neck bent toward the
+minimised section wherever in the deck order that section sits — down and out past
+the bottom edge of the screen. Click the parked row and the snapshot rises back
+from the bottom and un-deforms into the window, which stays parked and hidden
+until the warp completes and only then reappears. Every park path runs one entry point, `hypr/scripts/minimise.sh`; if the shell
 is down, the park is a plain park. Off, per piece, in Prefs → FEATURES.
 
 ![Quick settings](screenshots/quick.jpg)
