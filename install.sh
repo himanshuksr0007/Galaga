@@ -173,6 +173,7 @@ declare -A EXTRA=(
     [pywalfox]="python-pywalfox"                                         # Firefox follows the palette (with the Pywalfox add-on)
     [warp]="cloudflare-warp-bin"                                         # Cloudflare WARP: warp-svc daemon, warp-cli, warp-taskbar tray
     [overskride]="overskride-bin"                                        # a full Bluetooth manager next to the shell's quick panel
+    [default-apps]="gtk3"                                                # gtk-launch fallback for settings -> apps picks (python-gobject is already core; without gtk3 the helper still launches)
 )
 
 G=config/quickshell/galaga

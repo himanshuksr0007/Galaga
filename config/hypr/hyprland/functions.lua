@@ -95,18 +95,71 @@ local function toggle_minimised()
     hl.dispatch(hl.dsp.workspace.toggle_special("minimized"))
 end
 
--- special ws: open/close, and if it is empty, launch its app from vars.apps (caelestia toggle replacement).
--- we read apps on keypress, not at load: user.lua loads after the keybinds and changes them there
+-- default apps (settings -> apps): the picked desktop id per role lives in
+-- $XDG_STATE_HOME/rice/galaga-apps/<role> (empty or missing -- use the Hyprland
+-- config command, "/system" -- follow the system default). Read at press time,
+-- so a change needs no Hyprland reload. Launch order: the helper by desktop id
+-- (it knows Terminal=true apps), gtk-launch if present, then the config command
+-- (user.lua over variables.lua, as before). Nothing picked -- exactly the old
+-- command runs. sysmon and music are not roles: their commands carry arguments
+-- a desktop id cannot express, so they stay user.lua-only.
+local function app_state_dir()
+    local state = os.getenv("XDG_STATE_HOME")
+    local home = os.getenv("HOME") or ""
+    return ((state and state ~= "") and state or home .. "/.local/state") .. "/rice/galaga-apps/"
+end
+local function system_apps_helper()
+    local cfg = os.getenv("XDG_CONFIG_HOME")
+    local home = os.getenv("HOME") or ""
+    return ((cfg and cfg ~= "") and cfg or home .. "/.config") .. "/quickshell/galaga/app/system-apps.py"
+end
+local function shell_arg(value)
+    return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+local function launch_app(role, fallback)
+    local file = io.open(app_state_dir() .. role, "r")
+    local id
+    if file then
+        id = file:read("*l")
+        file:close()
+    end
+    if id then id = id:match("^%s*(.-)%s*$") end
+    if id and id ~= "" and not id:find("[\n/]") or id == "/system" then
+        local helper = "python3 " .. shell_arg(system_apps_helper())
+        local command
+        if id == "/system" then
+            command = helper .. " launch " .. shell_arg(role)
+        else
+            local desktop = id:match("%.desktop$") and id or id .. ".desktop"
+            command = helper .. " launch-id " .. shell_arg(id)
+                .. " || gtk-launch -- " .. shell_arg(desktop)
+        end
+        hl.exec_cmd(fallback and (command .. " || (" .. fallback .. ")") or command)
+    elseif fallback then
+        hl.exec_cmd(fallback)
+    end
+end
+
+-- special ws: open/close, and if it is empty, launch its app (caelestia toggle
+-- replacement). communication and todo follow the default-apps pick above;
+-- the rest launch vars.apps[name] as before. We read apps on keypress, not at
+-- load: user.lua loads after the keybinds and changes them there
 local function toggle_special(name)
     return function()
-        local cmd = vars.apps[name]
+        local empty = true
         for _, ws in ipairs(hl.get_workspaces()) do
-            if ws.name == "special:" .. name and ws.windows > 0 then cmd = nil end
+            if ws.name == "special:" .. name and ws.windows > 0 then empty = false end
         end
         -- show first, launch after: hypr opens the window where focus was at launch time,
         -- and in the reverse order it would hide the workspace as soon as the window appears
         hl.dispatch(hl.dsp.workspace.toggle_special(name))
-        if cmd then hl.exec_cmd(cmd) end
+        if empty then
+            if name == "communication" or name == "todo" then
+                launch_app(name, vars.apps[name])
+            elseif vars.apps[name] then
+                hl.exec_cmd(vars.apps[name])
+            end
+        end
     end
 end
 
@@ -169,6 +222,7 @@ local function toggle_floating_centered()
 end
 
 return {
+    launch_app           = launch_app,
     toggle_special       = toggle_special,
     minimise_active      = minimise_active,
     toggle_minimised     = toggle_minimised,

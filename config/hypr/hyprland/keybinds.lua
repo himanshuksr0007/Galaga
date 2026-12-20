@@ -183,11 +183,11 @@ hl.bind(vars.kbCommunicationWs, fn.toggle_special("communication"))
 hl.bind(vars.kbTodoWs, fn.toggle_special("todo"))
 
 -- Apps
-hl.bind(vars.kbTerminal, function() hl.exec_cmd(vars.terminal) end) -- read at press time: user.lua loads after the binds and can change vars.terminal (back to "kitty -1" included)
-hl.bind(vars.kbBrowser, function() hl.exec_cmd(vars.browser) end) -- read at press time, like the terminal: install.sh writes the picked browser to user.lua, which loads after the binds -- an exec_cmd built here would keep the variables.lua default forever
-hl.bind(vars.kbEditor, function() if vars.apps.editor then hl.exec_cmd(vars.apps.editor) end end)
-hl.bind(vars.kbFileExplorer, hl.dsp.exec_cmd(vars.fileExplorer))
-hl.bind("CTRL + ALT + V", hl.dsp.exec_cmd(vars.audioSettings))
+hl.bind(vars.kbTerminal, function() fn.launch_app("terminal", vars.terminal) end) -- read at press time: user.lua loads after the binds and can change vars.terminal (back to "kitty -1" included); a settings -> apps pick wins over both
+hl.bind(vars.kbBrowser, function() fn.launch_app("browser", vars.browser) end) -- read at press time, like the terminal: install.sh writes the picked browser to user.lua, which loads after the binds -- an exec_cmd built here would keep the variables.lua default forever
+hl.bind(vars.kbEditor, function() fn.launch_app("editor", vars.apps.editor) end) -- no editor command by default: the pick (or the system default) is the way in
+hl.bind(vars.kbFileExplorer, function() fn.launch_app("files", vars.fileExplorer) end)
+hl.bind("CTRL + ALT + V", function() fn.launch_app("audio", vars.audioSettings) end)
 
 -- Utilities
 hl.bind("SUPER + SHIFT + T", hl.dsp.global("shell:livetext"))
