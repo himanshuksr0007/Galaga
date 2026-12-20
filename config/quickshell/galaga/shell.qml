@@ -267,7 +267,7 @@ ShellRoot {
     // capture cycle is running: it loads on the shortcut and unloads itself
     // once everything it opened has closed and no capture is in flight
     LazyLoader { id: shotL; Shot { onDismissed: shotL.active = false } }
-    function openShot() { shotL.active = true; shotL.item.open(); }
+    function openShot(mode) { shotL.active = true; shotL.item.open(mode); }
     function editShot() { shotL.active = true; shotL.item.editLast(); }
     SnapPop {}
     SnapZone {}
@@ -467,6 +467,10 @@ ShellRoot {
     Shortcut { name: "snaplayouts"; description: "snap layouts"; onPressed: Snap.toggleLayouts() }
     Shortcut { name: "power"; description: "power menu"; onPressed: shell.togglePower() }
     Shortcut { name: "shot"; description: "screenshot"; onPressed: shell.openShot() }
+    // the same panel, opened straight in another mode; bindable in user.lua
+    Shortcut { name: "shotScreen"; description: "screenshot: whole screen"; onPressed: shell.openShot(2) }
+    Shortcut { name: "shotWindow"; description: "screenshot: a window"; onPressed: shell.openShot(1) }
+    Shortcut { name: "shotRecord"; description: "capture panel: record mode"; onPressed: shell.openShot(3) }
     Shortcut { name: "editshot"; description: "edit the last screenshot"; onPressed: shell.editShot() }
     Shortcut { name: "pact"; description: "vpn: clash verge"; onPressed: vpn.toggle() }
     Shortcut { name: "clip"; description: "clipboard"; onPressed: shell.clipOpen && clipL.item ? clipL.item.toggle() : (shell.clipOpen = true) }

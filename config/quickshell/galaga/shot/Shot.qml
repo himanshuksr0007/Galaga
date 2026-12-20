@@ -62,10 +62,18 @@ Scope {
         }
     }
 
-    function open() {
-        if (aim.shown) return root.fire(); // Print/Super+Shift+S again while aiming captures (the bind eats the key)
+    // start: the mode the panel opens in (0 region, 1 window, 2 screen, 3 record)
+    property int startMode: 0
+    function open(start) {
+        // a mode shortcut while aiming switches mode; plain shot again captures
+        if (aim.shown) {
+            if (start !== undefined && start !== null) { mode = Math.max(0, Math.min(start, modeList.length - 1)); drag = Qt.rect(0, 0, 0, 0); return; }
+            return root.fire(); // Print/Super+Shift+S again while aiming captures (the bind eats the key)
+        }
+        if (freeze.running) { startMode = Math.max(0, Math.min(start ?? 0, modeList.length - 1)); return; } // mode pick during the freeze
         if (aim.visible) return; // fading out after Esc -- not a capture
         wasActive = true;
+        startMode = Math.max(0, Math.min(start ?? 0, modeList.length - 1));
         if (mode >= modeList.length) mode = 0; // text/qr switched off since the last run
         const mon = Hyprland.focusedMonitor;
         scr = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
@@ -145,7 +153,7 @@ Scope {
             onStreamFinished: {
                 if (!text.trim()) { root.checkDone(); return; }
                 root.frozen = freeze.next; // only now: the file is fully written
-                root.mode = 0;
+                root.mode = Math.max(0, Math.min(root.startMode, root.modeList.length - 1));
                 root.drag = Qt.rect(0, 0, 0, 0);
                 const s = Theme.s;
                 root.wins = Hyprland.toplevels.values
