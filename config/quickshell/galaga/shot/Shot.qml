@@ -63,7 +63,8 @@ Scope {
     }
 
     function open() {
-        if (aim.visible) return;
+        if (aim.shown) return root.fire(); // Print/Super+Shift+S again while aiming captures (the bind eats the key)
+        if (aim.visible) return; // fading out after Esc -- not a capture
         wasActive = true;
         if (mode >= modeList.length) mode = 0; // text/qr switched off since the last run
         const mon = Hyprland.focusedMonitor;
@@ -82,7 +83,13 @@ Scope {
     }
 
     function fire() {
-        const r = sel.width > 2 && sel.height > 2 ? sel : Qt.rect(0, 0, stage.width, stage.height);
+        if (!aim.shown) return; // Esc already cancelled: a late release/press captures nothing
+        // clamp to the stage: a drag past the edge or a half-off-screen window must not hand
+        // negative/zero geometry to the croppers (PIL would pad with invented black pixels)
+        const x0 = Math.max(0, sel.x), y0 = Math.max(0, sel.y);
+        const x1 = Math.min(stage.width, sel.x + sel.width), y1 = Math.min(stage.height, sel.y + sel.height);
+        const r = sel.width > 2 && sel.height > 2 && x1 > x0 && y1 > y0
+            ? Qt.rect(x0, y0, x1 - x0, y1 - y0) : Qt.rect(0, 0, stage.width, stage.height);
         const full = r.width === stage.width && r.height === stage.height;
         const s = Theme.s, w = Math.round(r.width * s), h = Math.round(r.height * s);
         const x = Math.round(scr.x + r.x * s), y = Math.round(scr.y + r.y * s);
@@ -102,7 +109,15 @@ Scope {
         // without a timer we cut the frozen frame -- what you saw is what you shot; with a timer we capture the live screen
         // vips, unlike magick, fails on a frame border one pixel past the edge -- fractional scale, so we clamp
         const cx = Math.round(r.x * k), cy = Math.round(r.y * k);
-        const crop = `${cx} ${cy} ${Math.min(Math.round(r.width * k), frozenImg.sourceSize.width - cx)} ${Math.min(Math.round(r.height * k), frozenImg.sourceSize.height - cy)}`;
+        const cw = Math.min(Math.round(r.width * k), frozenImg.sourceSize.width - cx);
+        const ch = Math.min(Math.round(r.height * k), frozenImg.sourceSize.height - cy);
+        // crop chain: vips, then magick (already a dependency), then PIL if it happens to be
+        // there -- each must leave a non-empty file or the next one tries. Paths and coords
+        // travel as argv, never interpolated into the python
+        const cropChain = 'crop() { ' // $1 frozen, $2 out, $3..$6 x y w h
+            + 'timeout 10 vips crop "$1" "$2[compression=1]" "$3" "$4" "$5" "$6" 2>/dev/null && [ -s "$2" ] && return 0; rm -f "$2"; '
+            + 'timeout 10 magick "$1" -crop "${5}x${6}+${3}+${4}" +repage "$2" 2>/dev/null && [ -s "$2" ] && return 0; rm -f "$2"; '
+            + 'timeout 10 python3 -c \'import sys; from PIL import Image; x,y,w,h=map(int,sys.argv[3:7]); Image.open(sys.argv[1]).crop((x,y,x+w,y+h)).save(sys.argv[2])\' "$1" "$2" "$3" "$4" "$5" "$6" 2>/dev/null && [ -s "$2" ]; }; ';
         if (mode === 4 || mode === 5) {
             // read the frame instead of saving it: the same frozen crop, to a temp png, then
             // tesseract (text) or zbarimg (codes). The result lands on the clipboard and on the
@@ -110,15 +125,16 @@ Scope {
             shot = "";
             shotText = "";
             shotKind = modes[mode];
-            read.exec(["sh", "-c", `vips crop "$1" "$3" $2 2>/dev/null && { if [ "$4" = text ]; then tesseract "$3" stdout 2>/dev/null; else zbarimg --quiet "$3" 2>/dev/null | sed 's/^[^:]*://'; fi; } | head -c 2000`,
-                "sh", frozen, crop, `${run}/galaga-shot-read.png`, modes[mode]]);
+            read.exec(["sh", "-c", cropChain + 'crop "$1" "$2" "$3" "$4" "$5" "$6" && { if [ "$7" = text ]; then tesseract "$2" stdout 2>/dev/null; else zbarimg --quiet "$2" 2>/dev/null | sed \'s/^[^:]*://\'; fi; } | head -c 2000',
+                "sh", frozen, `${run}/galaga-shot-read.png`, String(cx), String(cy), String(cw), String(ch), modes[mode]]);
             return;
         }
         shotKind = "";
-        take.exec(["sh", "-c", `d="$(xdg-user-dir PICTURES)/shots"; mkdir -p "$d"; f="$d/shot-$(date +%F_%H-%M-%S).png"
-            if [ "$1" = 0 ]; then vips crop "$4" "$f[compression=1]" $2 2>/dev/null; else sleep "$1"; grim -g "$3" "$f"; fi \
-                && wl-copy -t image/png < "$f" && printf '%s' "$f"`,
-            "sh", String(delays[delay]), crop, `${x},${y} ${w}x${h}`, frozen]);
+        take.exec(["sh", "-c", cropChain + 'd="$(xdg-user-dir PICTURES)/shots"; mkdir -p "$d"; f="$d/shot-$(date +%F_%H-%M-%S).png"; '
+            + 'if [ "$1" = 0 ]; then crop "$2" "$f" "$3" "$4" "$5" "$6" || { rm -f "$f"; sleep 0.15; timeout 10 grim -g "$7" "$f" 2>/dev/null || rm -f "$f"; }; '
+            + 'else sleep "$1"; timeout 10 grim -g "$7" "$f" || rm -f "$f"; fi; '
+            + '[ -s "$f" ] && wl-copy -t image/png < "$f" && printf \'%s\' "$f"',
+            "sh", String(delays[delay]), frozen, String(cx), String(cy), String(cw), String(ch), `${x},${y} ${w}x${h}`]);
     }
 
     Process {
@@ -209,7 +225,7 @@ Scope {
             focus: true
             Keys.onPressed: e => {
                 if (e.key === Qt.Key_Escape) root.close();
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.fire();
+                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Print) root.fire();
                 else if (e.key === Qt.Key_Space) root.mode = 1;
                 else if (e.key === Qt.Key_Tab) root.mode = (root.mode + 1) % root.modeList.length;
                 else if (e.key === Qt.Key_Backtab) root.mode = (root.mode + root.modeList.length - 1) % root.modeList.length;
@@ -375,6 +391,9 @@ Scope {
                     from = Qt.point(e.x, e.y);
                     root.drag = Qt.rect(e.x, e.y, 0, 0);
                 }
+                // release after a real drag captures region/record at once; the size
+                // guard matters -- a plain click would read as full-screen in fire()
+                onReleased: if ((root.mode === 0 || root.mode === 3) && root.drag.width > 8 && root.drag.height > 8) root.fire()
             }
 
             // modes and timer -- chips in the pill, keys below it; they slide in from the bottom
