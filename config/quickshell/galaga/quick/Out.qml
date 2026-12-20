@@ -14,12 +14,14 @@ Rectangle {
     signal inspect(var node)
     property bool inspectable: false
 
-    // unfolds like the Picker and Rec beside it in Quick: grows and fades on t
-    // instead of snapping in -- Quick's column rides the height binding, so the
-    // whole panel glides with it
+    // in Quick this sits in a Fold, which animates the height and clips
+    // (folded: full height, no own animation -- two height animators
+    // would fight). In the sound menu and settings it unfolds on t
+    // as before
     property bool open: false
+    property bool folded: false
     property real t: open ? 1 : 0
-    Behavior on t { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: !root.folded; NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
 
     // [label, icon, order]
     function kind(n) {
@@ -41,9 +43,9 @@ Rectangle {
         .filter(n => n.isSink && !n.isStream && n.name !== "galaga-eq" && !/^HDMI \d+$/.test(n.nickname))
         .sort((a, b) => kind(a)[2] - kind(b)[2] || name(a).localeCompare(name(b)))
 
-    visible: t > 0
-    height: (list.height + 32) * t
-    opacity: t
+    visible: folded || t > 0
+    height: (list.height + 32) * (folded ? 1 : t)
+    opacity: folded ? 1 : t
     clip: true
     radius: Theme.corner(30)
     color: Theme.s2

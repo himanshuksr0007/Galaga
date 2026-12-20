@@ -10,6 +10,7 @@ PanelWindow {
     id: root
 
     signal triggered
+    readonly property bool hovered: hov.hovered // Quick stays open while the cursor is on the strip
 
     // DragWatch sample from when this hover began; the dwell decides with it
     property var s1: null
@@ -35,5 +36,5 @@ PanelWindow {
     }
     // the dwell decides with DragWatch: a window being dragged or resized
     // across the edge must not peek the panel (services/DragWatch)
-    Timer { id: dwell; interval: 150; onTriggered: DragWatch.mayOpen(root.s1, ok => { if (hov.hovered && ok) root.triggered(); }) }
+    Timer { id: dwell; interval: 100; onTriggered: DragWatch.mayOpen(root.s1, ok => { if (hov.hovered && ok) root.triggered(); }) }
 }

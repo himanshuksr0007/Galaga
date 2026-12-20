@@ -222,8 +222,9 @@ PanelWindow {
     readonly property var cur: flat[sel] ?? null
 
     property bool shown: false
-    property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // explicit tween (components/PanelTween): glide in, accelerating out
+    PanelTween { id: tween; opened: shown }
+    readonly property real t: tween.t
 
     // recent counts are written after the app starts, not before: the
     // rebuild and the file write wait 150 ms, and launches inside that

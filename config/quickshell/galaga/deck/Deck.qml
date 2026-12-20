@@ -70,8 +70,9 @@ Scope {
             }
             // DragWatch sample from when this hover began; the dwell decides with it
             property var s1: null
-            property real t: open ? 1 : 0
-            Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+            // explicit tween (components/PanelTween): glide in, accelerating out
+            PanelTween { id: tween; opened: open; outMs: 260 }
+            readonly property real t: tween.t
 
             screen: modelData
             // in true fullscreen Top is not drawn, Qt stops committing frames and a layer
@@ -93,7 +94,7 @@ Scope {
 
             // the dwell decides with DragWatch: a window being dragged or
             // resized across the strip must not open the deck (services/DragWatch)
-            Timer { id: dwell; interval: 150; onTriggered: DragWatch.mayOpen(win.s1, ok => { if (hov.hovered && ok) root.on = win.modelData; }) }
+            Timer { id: dwell; interval: 100; onTriggered: DragWatch.mayOpen(win.s1, ok => { if (hov.hovered && ok) root.on = win.modelData; }) }
             Timer { id: leave; interval: 300; onTriggered: if (win.open) root.on = null }
 
             Stage {
@@ -342,7 +343,9 @@ Scope {
                             width: 84
                             height: 84
                             property real turn: 0
-                            Timer { running: win.open && Media.playing && !Theme.perfLite; interval: 33; repeat: true; onTriggered: art.turn = (art.turn + 360 / 14 / 30) % 360 }
+                            // an animation, not a 30 fps timer: turns at the
+                            // screen's rate, same 14 s a turn; perfLite pauses it
+                            NumberAnimation on turn { from: 0; to: 360; duration: 14000; loops: Animation.Infinite; paused: !(win.open && Media.playing && !Theme.perfLite) }
                             Art { anchors.fill: parent; rotation: art.turn; url: Media.player?.trackArtUrl ?? ""; step: 5 }
                         }
                         Column {

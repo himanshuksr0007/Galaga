@@ -220,8 +220,9 @@ PanelWindow {
     // ---- opening / closing: its own animation (galaga layers in hypr have no_anim) ----
     property int cur: 0 // keyboard cursor over nodes
     property bool shown: false
-    property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // explicit tween (components/PanelTween): glide in, accelerating out
+    PanelTween { id: tween; opened: shown }
+    readonly property real t: tween.t
 
     function open() {
         cur = Math.max(0, ways.findIndex(w => w.on));

@@ -387,7 +387,13 @@ ShellRoot {
             readonly property bool barMusicWanted: screenBar.musicWanted
             readonly property var barObj: screenBar
             Home { id: screenHome; screen: s.modelData; visible: Theme.scr(s.modelData.name, "home") }
-            Hot { screen: s.modelData; onTriggered: { if (!quick.open) quick.screen = s.modelData; quick.peek(); } }
+            Hot {
+                screen: s.modelData
+                onTriggered: { if (!quick.open) quick.screen = s.modelData; quick.peek(); }
+                // the strip on quick's own screen reports its hover; another
+                // screen's strip must not clear it
+                onHoveredChanged: if (hovered || quick.screen === s.modelData) quick.hot = hovered
+            }
             Bar {
                 id: screenBar
                 screen: s.modelData

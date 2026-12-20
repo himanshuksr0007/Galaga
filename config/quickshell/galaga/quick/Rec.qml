@@ -10,14 +10,9 @@ Rectangle {
 
     readonly property var st: Theme.state
 
-    // opens like the Picker above it: grows and fades on t, driven by `open`
-    property bool open: false
-    property real t: open ? 1 : 0
-    Behavior on t { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
-
-    visible: t > 0
-    height: (list.height + 32) * t
-    opacity: t
+    // Quick wraps this in a Fold, which animates the height and clips;
+    // this card keeps its full height
+    height: list.height + 32
     clip: true
     radius: Theme.corner(30)
     color: Theme.s2

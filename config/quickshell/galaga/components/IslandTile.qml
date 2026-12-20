@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs
+import qs.settings
 
 Item {
     id: c
@@ -17,14 +18,20 @@ Item {
     required property bool leaving
     property bool presented: true
 
-    // p 0...1 linear, each phase has its own ease-out-quart (like glide)
+    // p 0...1 linear, each phase has its own curve: 520 ms in, 380 out,
+    // the text in by ~60%. The pill grows ease-in-out -- it starts and
+    // lands softly, no kick where the drop hands over to the grow -- and
+    // leaving, the slot closes ease-in-out too, so the tiles below glide
+    // up instead of snapping. Motion off: p snaps
     property real p: 0
     Component.onCompleted: p = Qt.binding(() => presented && !leaving ? 1 : 0)
-    Behavior on p { NumberAnimation { duration: c.leaving ? 450 : 700 } }
+    Behavior on p { NumberAnimation { duration: Rules.moving && !Theme.perfLite ? (c.leaving ? 380 : 520) : 0 } }
     onPChanged: if (leaving && p <= 0) exited()
-    function ph(a, b) { const x = Math.max(0, Math.min(1, (p - a) / (b - a))); return 1 - Math.pow(1 - x, 4); }
-    readonly property real drop: ph(0, 0.3)   // pill falls
-    readonly property real grow: ph(0.25, 0.8) // and spreads into a tile
+    function x01(a, b) { return Math.max(0, Math.min(1, (p - a) / (b - a))); }
+    function ph(a, b) { return 1 - Math.pow(1 - x01(a, b), 4); }
+    function io(a, b) { const x = x01(a, b); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(2 - 2 * x, 3) / 2; }
+    readonly property real drop: leaving ? io(0, 0.3) : ph(0, 0.3) // pill falls
+    readonly property real grow: io(0.18, 0.8)                      // and spreads into a tile
     readonly property real full: Math.max(86, txt.height + 32)
 
     width: 600
@@ -46,7 +53,7 @@ Item {
             anchors.centerIn: parent
             width: 600
             height: c.full
-            opacity: c.ph(0.7, 1)
+            opacity: c.ph(0.5, 0.9)
 
             Rectangle {
                 id: ic

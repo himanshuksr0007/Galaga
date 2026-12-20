@@ -89,8 +89,9 @@ PanelWindow {
     function rgb(s) { s = s.trim(); return s.length === 9 ? "#" + s.slice(7) + s.slice(1, 7) : s; }
 
     property bool shown: false
-    property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // explicit tween (components/PanelTween): glide in, accelerating out
+    PanelTween { id: tween; opened: shown }
+    readonly property real t: tween.t
     // the shell loads this surface lazily and unloads it once it has fully
     // closed: dismissed fires when the close animation lands at t 0. The
     // history itself is safe: wl-paste watchers (hyprland execs) feed

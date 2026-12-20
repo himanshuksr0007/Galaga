@@ -209,7 +209,16 @@ Scope {
     // collapses -- the ones below pull up. Each lives 4 s, hovering the stack holds all.
     // Fixed-size window (under most tiles), the mouse is caught only by the stack itself
     PanelWindow {
-        visible: stack.count > 0 && (root.popupsAllowed || root.crit)
+        // mapped ahead of time: the first notification no longer waits for
+        // a new surface (that ate the start of the drop). Empty, it is
+        // click-through (the mask is the stack). Gone over a true
+        // fullscreen window unless it has something to show: an idle
+        // overlay there blocks direct scanout
+        readonly property bool full: {
+            const wsId = Hyprland.focusedMonitor?.activeWorkspace?.id ?? -1;
+            return wsId > 0 && Hyprland.toplevels.values.some(tp => tp.workspace?.id === wsId && (tp.wayland?.fullscreen ?? false));
+        }
+        visible: (stack.count > 0 && (root.popupsAllowed || root.crit)) || !full
         anchors.top: true
         margins.top: root.pad
         implicitWidth: Math.ceil(600 * Theme.s)

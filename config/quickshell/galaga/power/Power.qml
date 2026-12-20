@@ -23,8 +23,9 @@ PanelWindow {
     // entrance like the other surfaces (launcher, charms): scrim fades in,
     // content rises a little and fades with it -- instead of popping in whole
     property bool shown: false
-    property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // explicit tween (components/PanelTween): glide in, accelerating out
+    PanelTween { id: tween; opened: shown }
+    readonly property real t: tween.t
     // the shell loads this surface lazily and unloads it once it has fully
     // closed: dismissed fires when the close animation lands at t 0. The
     // "power" ipc target lives in shell.qml now (scripts/altf4.sh calls it

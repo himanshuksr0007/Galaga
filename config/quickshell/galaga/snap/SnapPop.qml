@@ -17,8 +17,8 @@ PanelWindow {
     id: root
 
     readonly property bool shown: Snap.popOpen
-    property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    PanelTween { id: tween; opened: shown }
+    readonly property real t: tween.t
 
     visible: t > 0
     anchors { left: true; right: true; top: true; bottom: true }

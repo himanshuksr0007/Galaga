@@ -377,7 +377,11 @@ ported here change by change; every ported commit names its author in a `Co-auth
   holding the cursor at the edge peeks it over them, panels opened from the
   bar hold it, and notifications sit at the top when it takes no space. His
   smart mode, edge zones and desk chips need the scrolling layout and were
-  not taken.
+  not taken. Then his panel tween, shared here as one PanelTween: glide
+  in over 350 ms, accelerating 160 ms out (260 for the deck), instead of
+  each panel's Behavior freezing on the glide's tail and popping; the
+  popover surfaces keep their own motion, and quick's slide is driven by
+  the one tween, not a second out-slide.
 
 Neovim follows the palette if you ask it to: the installer links
 `config/nvim/colors/galaga.lua` to `~/.config/nvim/colors/galaga.lua` (a file

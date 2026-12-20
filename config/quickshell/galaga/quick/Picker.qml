@@ -59,19 +59,15 @@ Rectangle {
         ask = o;
     }
 
-    // the card grows and fades in instead of snapping: height follows t, the
-    // column above it in Quick rides the binding, so the whole panel glides
-    property real t: kind === "wifi" || kind === "bt" ? 1 : 0
-    Behavior on t { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
-    onTChanged: if (t === 0) shown = "" // fully shrunk -- what was shown is forgotten
+    // Quick wraps this in a Fold: the fold animates the height and clips,
+    // this card keeps its full height. shown (above) is the held content
+    // while folding away; kind "" stops the scanning bindings
 
     // ceiling set by Quick: past it the list scrolls inside the card instead of
     // pushing the panel's header off the top of the screen
     property real max: Infinity
 
-    visible: t > 0
-    height: Math.min(list.height + 32, max) * t
-    opacity: t
+    height: Math.min(list.height + 32, max)
     clip: true
     radius: Theme.corner(30)
     color: Theme.s2

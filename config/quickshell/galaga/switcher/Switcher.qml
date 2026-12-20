@@ -16,10 +16,10 @@ PanelWindow {
     id: root
 
     property bool shown: false
-    property real t: shown ? 1 : 0
+    PanelTween { id: tween; opened: shown }
+    readonly property real t: tween.t
     property int sel: 0
 
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
 
     function step(d) {
         if (!shown) {

@@ -25,7 +25,11 @@ PanelWindow {
     // actually arrived once, so a still cursor at the edge cannot open-and-close it
     property bool peeked: false
     property bool entered: false
-    readonly property bool pointerHere: seen.hovered || keep.hovered || edge.hovered
+    // the Hot strip's hover, wired in shell.qml: the strip is its own
+    // surface and the panel no longer covers the screen, so its hover is
+    // reported in instead of read from a zone inside this window
+    property bool hot: false
+    readonly property bool pointerHere: keep.hovered || hot
     readonly property bool dragging: briSl.dragging || volSl.dragging || bodyScroll.dragging
     readonly property bool typing: root.open && root.pick === "wifi" && !!picker.ask // wi-fi password row is up: hold the panel, take the keyboard
     onPointerHereChanged: if (open && pointerHere) entered = true
@@ -107,20 +111,54 @@ PanelWindow {
     // asked for only once the open has settled, so the panel never waits on ddcutil (see Backlight)
     onPickChanged: if (pick !== "") bodyScroll.contentY = 0 // opening a list goes to its top; closing keeps the reader where they were
     onOpenChanged: if (open) { entered = pointerHere; noteSel = -1; noteSelItem = null; Sys.panelMon = root.screen?.name ?? Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) { Sounds.play("pop"); panel.forceActiveFocus(); } } else { entered = false; pick = ""; noteSel = -1; noteSelItem = null; bodyScroll.contentY = 0; }
-    // cursor 500 ms outside the panel and the Hot strip -- close. seen: Hyprland does not report the cursor to a fresh surface until the mouse moves --
-    // until the first movement it is unknown where it is, and the panel waits (otherwise with a still cursor it would open and immediately close)
-    Timer { interval: 500; running: root.open && root.peeked && root.entered && !keep.hovered && !edge.hovered && !root.dragging && !root.typing; onTriggered: root.close() }
+    // cursor 500 ms outside the panel and the Hot strip -- close. entered:
+    // the cursor actually arrived once, so a still cursor at the edge
+    // cannot open-and-close it
+    Timer { interval: 500; running: root.open && root.peeked && root.entered && !keep.hovered && !root.hot && !root.dragging && !root.typing; onTriggered: root.close() }
+    // clear all: cards leave one after another (the list applies its
+    // removals on the next frame, the sweep flag outlives that)
+    property bool sweep: false
+    Timer { id: sweepT; interval: 100; onTriggered: root.sweep = false }
 
-    property real t: open ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // explicit tween (components/PanelTween): glide in, accelerating out
+    PanelTween { id: tween; opened: open }
+    readonly property real t: tween.t
 
-    visible: t > 0
-    anchors { left: true; right: true; top: true; bottom: true }
+    // a strip as wide as the panel, mapped ahead of time: opening only
+    // animates, with no new fullscreen surface to wait for (that ate the
+    // first frames of the slide), and each frame redraws this strip, not
+    // the whole screen. The dim is its own surface below. Gone over a
+    // true fullscreen window on this screen unless open, like Hot: an
+    // idle overlay there blocks direct scanout. The strip never exceeds
+    // the screen, so a narrow second monitor keeps the clamped panel
+    readonly property bool full: {
+        const wsId = Hyprland.monitorFor(root.screen)?.activeWorkspace?.id ?? -1;
+        return wsId > 0 && Hyprland.toplevels.values.some(tp => tp.workspace?.id === wsId && (tp.wayland?.fullscreen ?? false));
+    }
+    visible: !full || open || t > 0
+    anchors { right: true; top: true; bottom: true }
+    implicitWidth: Math.ceil(Math.min(470 + 14, (root.screen?.width ?? (470 + 14) * Theme.s) / Theme.s) * Theme.s)
+    mask: Region { item: root.open ? zone : null }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open && (!peeked || typing) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "galaga-quick"
+
+    // windows behind dim by 35%, a click there closes. Top layer, so it
+    // is always under the panel; the fade is just the window's clear
+    // colour, no fullscreen quad to blend. Same namespace: the no_anim
+    // layer rule covers both surfaces
+    PanelWindow {
+        screen: root.screen
+        visible: root.t > 0
+        anchors { left: true; right: true; top: true; bottom: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: Qt.rgba(0, 0, 0, 0.35 * root.t)
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "galaga-quick"
+        MouseArea { anchors.fill: parent; onClicked: root.close() }
+    }
 
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property var net: wifi?.networks.values.find(n => n.connected) ?? null
@@ -128,27 +166,23 @@ PanelWindow {
     readonly property var btDev: Bluetooth.devices.values.find(d => d.connected) ?? null
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
-    Rectangle {
-        anchors.fill: parent
-        color: "#000000"
-        opacity: 0.35 * root.t
-        MouseArea { anchors.fill: parent; onClicked: root.close() }
-    }
-
     Stage {
         id: stage
-        HoverHandler { id: seen }
         // hover zone: the panel and the strip to the screen edge -- the cursor at the very edge is not considered "left", otherwise it would close
         // and immediately open. The panel is inside the zone, not a sibling: the button's HoverHandler (mode cells, Picker rows) cancels
         // hover of the sibling under it, but not of the ancestor
         Item {
+            id: zone
             anchors { right: parent.right; bottom: parent.bottom }
-            width: panel.width + panel.anchors.rightMargin
+            width: panel.width + 14 // fixed: it is the input mask, the slide does not move it
             height: panel.height + 14
             HoverHandler { id: keep }
             Rectangle {
                 id: panel
-                anchors { right: parent.right; rightMargin: 14 - 24 * (1 - root.t); bottom: parent.bottom; bottomMargin: 14 }
+                // slides in fully from past the screen edge, and back out the
+                // same way on the tween's exit timing -- one slide, no second
+                // out-slide stacked on it
+                anchors { right: parent.right; rightMargin: 14 - (panel.width + 14) * (1 - root.t); bottom: parent.bottom; bottomMargin: 14 }
                 width: Math.min(470, stage.width - 28) // narrow/portrait second monitor: never overflow the edge
                 // clamped to the screen, header sticky: an over-tall body scrolls under it
                 // instead of pushing the clock off the top (the panel is bottom-anchored)
@@ -255,16 +289,22 @@ PanelWindow {
                         }
                     }
 
-                    Picker {
-                        id: picker
-                        width: parent.width
-                        kind: root.pick
-                        // ceiling: the clamped body minus the rest of the column (the notifications
-                        // below squeeze to nothing first) -- a long list of networks scrolls
-                        // inside the picker instead of pushing the header off the top
-                        // notes excluded: they squeeze first (their height caps at bodyMax - y)
-                        max: Math.max(0, panel.bodyMax
-                            - col.children.filter(c => c.visible && c !== picker && c !== notes).reduce((s, c) => s + c.height + col.spacing, 0))
+                    Fold {
+                        id: pf
+                        value: root.pick === "wifi" || root.pick === "bt" ? root.pick : ""
+                        Picker {
+                            id: picker
+                            width: parent.width
+                            // held content while folding; kind "" once folded
+                            // stops the wifi/bt scanning bindings
+                            kind: pf.value ? pf.held : ""
+                            // ceiling: the clamped body minus the rest of the column (the notifications
+                            // below squeeze to nothing first) -- a long list of networks scrolls
+                            // inside the picker instead of pushing the header off the top
+                            // notes excluded: they squeeze first (their height caps at bodyMax - y)
+                            max: Math.max(0, panel.bodyMax
+                                - col.children.filter(c => c.visible && c !== pf && c !== notes).reduce((s, c) => s + c.height + col.spacing, 0))
+                        }
                     }
 
                     // Nothing / CMF earbuds (Sys.ear): name and charge, below them ANC -- cells like power modes
@@ -333,11 +373,17 @@ PanelWindow {
                         Tile { icon: "\u{F050E}"; name: "dark"; on: !Theme.light; onClicked: { Theme.state.themeMode = 0; Theme.setLight(!Theme.light); } }
                     }
 
-                    Rec { width: parent.width; open: root.pick === "rec"; onStart: { if (!Sys.recording && Theme.state.recArea) root.close(); Sys.toggleRec(); } }
+                    Fold {
+                        value: root.pick === "rec" ? "rec" : ""
+                        Rec { width: parent.width; onStart: { if (!Sys.recording && Theme.state.recArea) root.close(); Sys.toggleRec(); } }
+                    }
 
                     Slider { id: briSl; icon: "\u{F00E0}"; visible: Sys.panelBriExternal ? Backlight.ddcOk : Sys.hasBri; value: Sys.panelBri; onMoved: v => Sys.setPanelBri(v) }
                     Slider { id: volSl; icon: Sys.muted ? "\u{F075F}" : "\u{F057E}"; value: Sys.muted ? 0 : Sys.vol; onMoved: v => Sys.setVol(v); picked: root.pick === "out"; onMenu: root.pick = picked ? "" : "out" }
-                    Out { width: parent.width; open: root.pick === "out" } // right-click the volume slider: the outputs
+                    Fold {
+                        value: root.pick === "out" ? "out" : ""
+                        Out { width: parent.width; open: true; folded: true } // right-click the volume slider: the outputs
+                    }
 
                     // power mode, like caelestia: four cells, white fill slides to the selected one; ticks -- strength.
                     // battery saver -- also 60 Hz and no animations, blur or shadows (Rules.modes)
@@ -434,7 +480,7 @@ PanelWindow {
                             visible: Notes.list.length > 0
                             text: "clear all"
                             color: Theme.fg
-                            TapHandler { onTapped: { Notes.clear(); } }
+                            TapHandler { onTapped: { root.sweep = true; sweepT.restart(); Notes.clear(); } }
                         }
                     }
 
@@ -449,7 +495,34 @@ PanelWindow {
                         Behavior on shown { enabled: Rules.moving; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                         clip: true
                         spacing: 10
-                        model: root.noteModel
+                        // ScriptModel diffs the list, so cards are kept across
+                        // changes (not rebuilt) and can animate: a new one
+                        // slides in, a dismissed one slides out, the rest
+                        // close the gap; clear all sweeps top-down. The
+                        // height above still follows contentHeight smoothly,
+                        // with the ceiling applied at once
+                        model: ScriptModel { values: root.noteModel }
+                        add: Transition {
+                            enabled: Rules.moving && !Theme.perfLite
+                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
+                            NumberAnimation { property: "x"; from: 48; to: 0; duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
+                        }
+                        remove: Transition {
+                            enabled: Rules.moving && !Theme.perfLite
+                            SequentialAnimation {
+                                PauseAnimation { duration: root.sweep ? Math.max(0, Math.min(ViewTransition.index, 6)) * 30 : 0 }
+                                ParallelAnimation {
+                                    NumberAnimation { property: "opacity"; to: 0; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
+                                    NumberAnimation { property: "x"; to: 96; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
+                                }
+                            }
+                        }
+                        displaced: Transition {
+                            enabled: Rules.moving && !Theme.perfLite
+                            NumberAnimation { property: "y"; duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
+                            NumberAnimation { property: "opacity"; to: 1; duration: Theme.t }
+                            NumberAnimation { property: "x"; to: 0; duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
+                        }
                         boundsBehavior: Flickable.StopAtBounds
                         maximumFlickVelocity: 6000
                         flickDeceleration: 1500
@@ -489,6 +562,9 @@ PanelWindow {
                             // essential mode: the unpicked arrive muted -- grey card, and even a
                             // critical one keeps no red here (the red is the picked apps' emphasis)
                             readonly property bool muted: !Notes.essential(n)
+                            // a dismissed notification is destroyed at once;
+                            // held until its card has slid out
+                            RetainableLock { object: n; locked: true }
                             width: notes.width
                             height: body.height + 32
                             radius: Theme.corner(26)
@@ -551,14 +627,6 @@ PanelWindow {
             }
         }
     }
-    // Hot strip: the panel lies on top of it, the cursor on it holds the panel, like the panel itself
-    Item {
-        anchors { right: parent.right; bottom: parent.bottom }
-        width: 2
-        height: Math.round(parent.height * 0.8)
-        HoverHandler { id: edge }
-    }
-
     // round button in the header
     component Round: Rectangle {
         property string icon
