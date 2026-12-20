@@ -291,7 +291,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
   Buds support with the product renders, and the captive-portal pattern — reworked here
   for the Cloudflare WARP client. Then the multiline MPRIS metadata overflow fix, the lazy buds card and launcher
   deferrals from the December optimisation pass, and the Quick panel height clamp with
-  its sticky header, recording keeping the panel open, and peek auto-close surviving clicks.
+  its sticky header, recording keeping the panel open, and peek auto-close surviving clicks,
+  and the per-app notification settings (all/quiet/off, charging and low-battery
+  switches, popups over fullscreen, caps/num/layout notices) — reworked here so
+  a critical notification is never dropped, even from an app set to off.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart

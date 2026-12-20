@@ -41,6 +41,11 @@ for _, key in ipairs({
 end
 
 -- Misc
+-- caps/num notices (settings -> notifications, off by default): watch the lock keys
+-- without consuming them; the shell re-reads the state from Hyprland
+for _, key in ipairs({ "Caps_Lock", "Num_Lock" }) do
+    hl.bind(key, hl.dsp.global("shell:keyboardLocks"), { release = true, ignore_mods = true, non_consuming = true })
+end
 hl.bind(vars.kbAltar, hl.dsp.global("shell:altar"))
 hl.bind("SUPER + I", hl.dsp.global("shell:settings"))
 hl.bind(vars.kbBinds, hl.dsp.global("shell:binds")) -- keybinds list; "slash" is in the tap-Super interrupt list above

@@ -492,6 +492,7 @@ ShellRoot {
     Shortcut { name: "clip"; description: "clipboard"; onPressed: shell.clipOpen && clipL.item ? clipL.item.toggle() : (shell.clipOpen = true) }
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: shell.toggleCharms() }
     Shortcut { name: "wall"; description: "wallpapers"; onPressed: shell.wallsOpen && wallsL.item ? wallsL.item.toggle() : (shell.wallsOpen = true) }
+    Shortcut { name: "keyboardLocks"; description: "refresh Caps Lock and Num Lock"; onReleased: Sys.refreshKeyboard() }
     Shortcut { name: "game"; description: "game mode"; onPressed: Rules.store.game = !Rules.store.game }
 
     component Shortcut: GlobalShortcut { appid: "shell" }

@@ -4,10 +4,12 @@ import qs
 import qs.components
 import qs.services
 
-// notifications: the essential list. While the mode is on, only the picked apps
-// arrive out loud (island, edge flash, sound); the rest still land in quick
-// settings, muted, and critical notifications always come through (Notes.qml).
-// The list is kept with the mode off.
+// notifications: the essential list, per-app modes and the popup switches.
+// While essential is on, only the picked apps arrive out loud (island, edge
+// flash, sound); the rest still land in quick settings, muted. Per app:
+// all / quiet (kept, silent) / off (dropped) -- quiet and off outrank
+// essential and do not disturb. Critical notifications always come
+// through, whatever the mode (Notes.qml). Lists are kept with modes off.
 Item {
     id: pg
 
@@ -34,7 +36,22 @@ Item {
         function onValuesChanged() { fAppsT.restart(); }
     }
     property string query: ""
-    readonly property var shown: apps.filter(a => !query || a.name.toLowerCase().includes(query))
+    // installed apps plus senders without a .desktop that have notified (or
+    // carry a mode): Notes.sources remembers them for the session, the mode
+    // map remembers them across restarts
+    readonly property var shown: {
+        const known = new Set(apps.map(a => "desktop:" + a.id));
+        const extra = Object.values(Notes.sources).filter(s => !known.has(s.key))
+            .map(s => ({ id: "", key: s.key, name: s.name, src: s.icon ? Quickshell.iconPath(s.icon, true) : "" }));
+        return apps.map(a => Object.assign({}, a, { key: "desktop:" + a.id })).concat(extra)
+            .filter(a => !query || a.name.toLowerCase().includes(query))
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }
+    function cycleMode(row) {
+        const next = { all: "quiet", quiet: "off", off: "all" }[Notes.mode(row.key)];
+        Notes.setMode({ key: row.key, name: row.name }, next);
+        Sounds.play("tick");
+    }
     function flipApp(id) {
         const a = Theme.state.essentialApps.slice(), i = a.indexOf(id);
         if (i >= 0) a.splice(i, 1); else a.push(id);
@@ -71,7 +88,7 @@ Item {
                         wrapMode: Text.WordWrap
                         topPadding: 12
                         px: 10.5
-                        text: "picked apps light the island, flash the edges and make the sound. everything else still arrives — muted, in quick settings. critical notifications always come through."
+                        text: "picked apps light the island, flash the edges and make the sound. everything else still arrives — muted, in quick settings. per app below: quiet keeps an app silent, off drops it entirely; both outrank essential. critical notifications always come through."
                     }
                     Lb {
                         visible: Theme.state.featEssential && Theme.state.essentialApps.length === 0
@@ -81,6 +98,54 @@ Item {
                         px: 10.5
                         color: Theme.red
                         text: "nothing picked yet — with the mode on, everything but critical arrives muted"
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: 10
+                SetHead { text: "popups" }
+                SetCard {
+                    SetToggle {
+                        label: "do not disturb"
+                        sub: "critical notifications still come through"
+                        on: Theme.state.dnd
+                        onFlip: want => Theme.state.dnd = want
+                    }
+                    SetToggle {
+                        label: "charging"
+                        sub: "plugged in, on battery, fully charged"
+                        on: Theme.state.notifyPower
+                        onFlip: want => Theme.state.notifyPower = want
+                    }
+                    SetToggle {
+                        label: "low battery"
+                        sub: "at 15% and 5%"
+                        on: Theme.state.notifyLowBattery ?? Theme.state.notifyPower
+                        onFlip: want => Theme.state.notifyLowBattery = want
+                    }
+                    SetToggle {
+                        label: "over fullscreen"
+                        sub: "off — tiles wait in quick settings; critical still shows"
+                        on: Theme.state.notifyFullscreen
+                        onFlip: want => Theme.state.notifyFullscreen = want
+                    }
+                    SetToggle {
+                        label: "caps lock"
+                        on: Theme.state.notifyCapsLock
+                        onFlip: want => { Theme.state.notifyCapsLock = want; if (want) Sys.refreshKeyboard(); }
+                    }
+                    SetToggle {
+                        label: "num lock"
+                        on: Theme.state.notifyNumLock
+                        onFlip: want => { Theme.state.notifyNumLock = want; if (want) Sys.refreshKeyboard(); }
+                    }
+                    SetToggle {
+                        label: "keyboard layout"
+                        on: Theme.state.notifyLayout
+                        divider: false
+                        onFlip: want => { Theme.state.notifyLayout = want; if (want) Sys.refreshKeyboard(); }
                     }
                 }
             }
@@ -132,7 +197,8 @@ Item {
                                 Rectangle {
                                     id: prow
                                     required property var modelData
-                                    readonly property bool on: Theme.state.essentialApps.includes(modelData.id)
+                                    readonly property bool on: !!modelData.id && Theme.state.essentialApps.includes(modelData.id)
+                                    readonly property string mode: Notes.mode(modelData.key)
                                     width: pickCol.width
                                     height: 48
                                     radius: Theme.corner(14)
@@ -150,12 +216,31 @@ Item {
                                     SetLabel {
                                         x: 48
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - 110
+                                        width: parent.width - 190
                                         elide: Text.ElideRight
                                         text: prow.modelData.name
                                         color: prow.on ? foreground : Theme.grey
                                     }
+                                    // per-app mode: tap cycles all -> quiet -> off
                                     Rectangle {
+                                        id: modeChip
+                                        anchors { right: parent.right; rightMargin: 52; verticalCenter: parent.verticalCenter }
+                                        width: 62
+                                        height: 26
+                                        radius: Theme.corner(13)
+                                        color: prow.mode === "all" ? "transparent" : Theme.s2
+                                        border { width: 1; color: prow.mode === "off" ? Theme.red : Theme.s3 }
+                                        Lb {
+                                            anchors.centerIn: parent
+                                            text: prow.mode
+                                            px: 10
+                                            color: prow.mode === "all" ? Theme.mute : Theme.fg
+                                        }
+                                        TapHandler { onTapped: pg.cycleMode(prow.modelData) }
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    }
+                                    Rectangle {
+                                        visible: !!prow.modelData.id
                                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                                         width: 24
                                         height: 24
@@ -164,9 +249,9 @@ Item {
                                         border { width: 1.5; color: prow.on ? Theme.fg : Theme.mute }
                                         Behavior on color { ColorAnimation { duration: Theme.t } }
                                         Rectangle { visible: prow.on; anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: Theme.red }
+                                        TapHandler { onTapped: pg.flipApp(prow.modelData.id) }
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                                     }
-                                    TapHandler { onTapped: pg.flipApp(prow.modelData.id) }
-                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 }
                             }
                         }

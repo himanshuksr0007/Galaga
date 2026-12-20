@@ -83,6 +83,7 @@ Scope {
     // tile into the stack: c -- { app, summary, body, icon (icon theme), glyph (nerd font), crit }; ref -- the notification, for the action.
     // flash -- the top strip flashes with the tile, unless the caller says the tile is enough (power's connection tiles do)
     function push(c, ref, flash) {
+        if (!popupsAllowed && !c.crit) return;
         if (flash !== false) {
             root.note = { urgency: c.crit ? NotificationUrgency.Critical : NotificationUrgency.Normal };
             noteT.restart();
@@ -108,10 +109,31 @@ Scope {
     readonly property int pct: Math.round((bat?.percentage ?? 0) * 100)
     property int warned: 100
     function hm(s) { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${m} m`; }
-    function power(summary, glyph, crit, time) {
+    function power(summary, glyph, crit, time, warning) {
         // the connection tiles (charging, on battery, full) come without the strip
         // flash -- the tile says it. The critical warning still flashes, red.
-        if (root.armed && root.bat?.isLaptopBattery) root.push({ app: "power", summary, body: `${root.pct}%` + (time ? ` · ${time}` : ""), glyph, crit: !!crit }, null, !!crit);
+        // settings -> notifications splits the two: charging notices and low-battery
+        // notices (the latter follows the former until it is set on its own)
+        const enabled = warning ? (Theme.state.notifyLowBattery ?? Theme.state.notifyPower) : Theme.state.notifyPower;
+        if (root.armed && enabled && root.bat?.isLaptopBattery) root.push({ app: "power", summary, body: `${root.pct}%` + (time ? ` · ${time}` : ""), glyph, crit: !!crit }, null, !!crit);
+    }
+    // keyboard tiles (settings -> notifications, off by default): caps/num/layout
+    property string previousLayout: ""
+    Connections {
+        target: Sys
+        function onKbdChanged() {
+            const previous = root.previousLayout;
+            root.previousLayout = Sys.kbd;
+            if (previous && Sys.kbd && previous !== Sys.kbd && Theme.state.notifyLayout)
+                root.keyboardNotice("Keyboard layout", Sys.kbd);
+        }
+        function onKeyboardLockChanged(key, enabled) {
+            if (key === "Caps Lock" ? Theme.state.notifyCapsLock : Theme.state.notifyNumLock)
+                root.keyboardNotice(key, enabled ? "On" : "Off");
+        }
+    }
+    function keyboardNotice(summary, body) {
+        if (armed && !Theme.state.dnd) push({ app: "keyboard", summary, body, glyph: "\u{F030C}" }, null, false);
     }
     Connections {
         target: UPower
@@ -127,8 +149,8 @@ Scope {
         function onStateChanged() { if (root.bat.state === UPowerDeviceState.FullyCharged && !UPower.onBattery) root.power("Fully charged", "\u{F0079}"); }
         function onPercentageChanged() {
             if (!UPower.onBattery) return;
-            if (root.pct <= 5 && root.warned > 5) { root.warned = 5; root.power("Battery critical", "\u{F0083}", true, "plug in now"); }
-            else if (root.pct <= 15 && root.warned > 15) { root.warned = 15; root.power("Battery low", "\u{F0083}", false, "plug in soon"); }
+            if (root.pct <= 5 && root.warned > 5) { root.warned = 5; root.power("Battery critical", "\u{F0083}", true, "plug in now", true); }
+            else if (root.pct <= 15 && root.warned > 15) { root.warned = 15; root.power("Battery low", "\u{F0083}", false, "plug in soon", true); }
         }
     }
     function dismiss(key) { for (let i = 0; i < stack.count; i++) if (stack.get(i).key === key) return stack.setProperty(i, "leaving", true); }
@@ -140,10 +162,18 @@ Scope {
     readonly property bool crit: note?.urgency === NotificationUrgency.Critical
     // flash and island sit under the bar when it is on top and present on the focused screen (that is where they stand)
     readonly property bool underBar: Theme.state.barAt === "top" && Theme.scr(Hyprland.focusedMonitor?.name, "bar")
+    // tiles over a fullscreen window (settings -> notifications): off -- new tiles wait in
+    // quick settings and the ones up leave; a critical tile still shows, it is an alarm
+    readonly property bool popupsAllowed: Theme.state.notifyFullscreen || !Game.fullscreen
+    onPopupsAllowedChanged: {
+        if (popupsAllowed) return;
+        if (!root.crit) { root.note = null; noteT.stop(); }
+        for (let i = stack.count - 1; i >= 0; i--) if (!stack.get(i).crit) root.forget(stack.get(i).key);
+    }
 
     Edge {
         id: top
-        shown: !!root.note && Theme.state.edges
+        shown: (root.popupsAllowed || root.crit) && !!root.note && Theme.state.edges
         anchors.top: true
         margins.top: root.underBar ? Math.ceil(78 * Theme.s) : 0
         implicitWidth: Math.ceil(640 * Theme.s)
@@ -172,7 +202,7 @@ Scope {
     // collapses -- the ones below pull up. Each lives 4 s, hovering the stack holds all.
     // Fixed-size window (under most tiles), the mouse is caught only by the stack itself
     PanelWindow {
-        visible: stack.count > 0
+        visible: stack.count > 0 && (root.popupsAllowed || root.crit)
         anchors.top: true
         margins.top: root.underBar ? Math.ceil(78 * Theme.s) : 0
         implicitWidth: Math.ceil(600 * Theme.s)
@@ -237,7 +267,7 @@ Scope {
 
     // ---- bottom: task progress first, then the focus drain, then the charging fill
     // (one strip, no capsule for the timer: it hangs for tens of minutes) ----
-    readonly property var task: Notes.task
+    readonly property var task: popupsAllowed ? Notes.task : null
     readonly property bool focusJob: Focus.running && Theme.state.featEdges
     readonly property real progress: task ? Math.max(0, Math.min(100, task.hints.value ?? 0)) / 100
         : focusJob ? Focus.f : pct / 100

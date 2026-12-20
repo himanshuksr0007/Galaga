@@ -223,6 +223,51 @@ Singleton {
         else startRecording(0, ["-w", Hyprland.focusedMonitor?.name ?? "screen"]);
     }
     function toggleNight() { Rules.store.night = !night; Rules.night(); }
+
+    // ---- keyboard notices (settings -> notifications, all off by default): caps/num state and
+    // the active layout, from Hyprland. The lock keys arrive as a non-consuming release bind
+    // (keybinds.lua -> shell:keyboardLocks) and the state is re-read after a beat; layout
+    // changes come as activelayout events. Virtual injectors (ydotool and friends) are ignored:
+    // they announce their own layout and must not speak for the physical keyboard. Nothing
+    // runs while all three notices are off -- the first read seeds the state when one turns on
+    property string kbd: ""
+    property var capsLock: null
+    property var numLock: null
+    signal keyboardLockChanged(string key, bool enabled)
+    readonly property bool kbdNotices: Theme.state.notifyCapsLock || Theme.state.notifyNumLock || Theme.state.notifyLayout
+    function virtDev(name) { return /^(gswitch|ydotoold|libvirtualhid|agent-)/i.test(name ?? "") || /virtual/i.test(name ?? ""); }
+    function refreshKeyboard() { if (kbdNotices) keyboardRead.restart(); }
+    Timer { id: keyboardRead; interval: 30; onTriggered: if (!keyboard.running) keyboard.running = true; else restart() }
+    Process {
+        id: keyboard
+        running: root.kbdNotices
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let keys;
+                try { keys = JSON.parse(text).keyboards; } catch (e) { return; }
+                const main = keys?.find(k => k.main && !root.virtDev(k.name)) ?? keys?.find(k => !root.virtDev(k.name));
+                if (!main) return;
+                if (!root.kbd) root.kbd = main.active_keymap ?? "";
+                const caps = root.capsLock, num = root.numLock;
+                root.capsLock = main.capsLock ?? null;
+                root.numLock = main.numLock ?? null;
+                if (caps !== null && root.capsLock !== null && caps !== root.capsLock)
+                    root.keyboardLockChanged("Caps Lock", root.capsLock);
+                if (num !== null && root.numLock !== null && num !== root.numLock)
+                    root.keyboardLockChanged("Num Lock", root.numLock);
+            }
+        }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(e) {
+            if (e.name !== "activelayout" || !root.kbdNotices) return;
+            const at = e.data.indexOf(",");
+            if (at < 0 || root.virtDev(e.data.slice(0, at))) return;
+            root.kbd = e.data.slice(at + 1);
+        }
+    }
     function toggleAir() { Quickshell.execDetached(["rfkill", air ? "unblock" : "block", "all"]); air = !air; }
     function toggleMic() { if (mic?.audio) mic.audio.muted = !mic.audio.muted; }
 

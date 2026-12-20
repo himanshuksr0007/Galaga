@@ -231,6 +231,13 @@ Singleton {
             property string variant: "tonalspot" // how a wallpaper tone becomes a palette, an id from schemes.js (VARIANTS)
             property var custom: ({})      // your own colours over the palette (settings -> appearance): role -> "#hex"; empty -- the palette as designed
             property bool dnd: false  // new ones are not shown, critical ones always
+            property var mutedNoteApps: ({}) // per-app notification mode (Notes.qml): source key -> { name, mode: "quiet"|"off" }; a legacy string value means off
+            property bool notifyPower: true      // charging / on battery / fully charged tiles (galaga/Galaga.qml)
+            property var notifyLowBattery: null  // low/critical battery tiles; null -- follow notifyPower (the old single behaviour)
+            property bool notifyFullscreen: true // notification tiles over a fullscreen window; off -- they wait in quick settings (critical still shows)
+            property bool notifyCapsLock: false  // caps/num/layout tiles: off by default, they are new popups (Sys.qml)
+            property bool notifyNumLock: false
+            property bool notifyLayout: false
             property int unread: 0    // for the lock
             property bool welcomed: false // the first-login card was dismissed (welcome/Welcome.qml)
             // ---- what the settings app changes ----
