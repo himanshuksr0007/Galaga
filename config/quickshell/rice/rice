@@ -71,7 +71,19 @@ Type=Fixed
 # kill every shell instance and wait: qs kill kills one, while extra copies draw everything twice and hold dbus names
 # (notifications, tray) -- the new shell will not get them
 pids() { qs list --all 2>/dev/null | awk -v p="$q/$1/shell.qml" '$1 == "Process" { pid = $3 } $1 == "Config" && $3 == p { print pid }'; }
+# the keeper pid from the file, only if it is still a rice keeper -- the file survives
+# reboot and kill -9, and a reused pid must not be killed or trusted
+keeper_pid() {
+    p=$(cat "$state/keeper" 2>/dev/null)
+    case $p in ''|*[!0-9]*) return 1 ;; esac
+    case $(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) in *" keep "*) echo "$p" ;; *) return 1 ;; esac
+}
 stop() {
+    # the keeper first, so it doesn't bring back the shell we're stopping
+    # (the keeper itself passes "keep" when clearing a half-dead copy)
+    if [ "$2" != keep ]; then
+        kp=$(keeper_pid) && kill "$kp" 2>/dev/null; rm -f "$state/keeper"
+    fi
     pids=$(pids "$1")
     [ -n "$pids" ] || return 0
     kill $pids 2>/dev/null
@@ -84,11 +96,48 @@ stop() {
     kill -9 $pids 2>/dev/null
 }
 
+# runs the shell in the foreground and brings it back if it crashes or Hyprland
+# drops its wayland connection (a monitor hotplug can do that, leaving no bar or
+# notifications until the next login). A clean exit, or a stop through rice, ends
+# it. Fast exits back off, and five in a row give up with a notification instead
+# of looping on a broken config. No compositor socket -- the session is gone, stop.
+keep() {
+    echo $$ > "$state/keeper"
+    # ownership-checked: a deferred trap must not delete a newer keeper's file
+    trap '[ "$(cat "$state/keeper" 2>/dev/null)" = "$$" ] && rm -f "$state/keeper"; exit 0' TERM INT
+    tail -n 500 "$state/rice.log" > "$state/rice.log.tmp" 2>/dev/null && mv "$state/rice.log.tmp" "$state/rice.log"
+    n=0
+    while :; do
+        t0=$(date +%s)
+        qs -p "$q/$1" >>"$state/rice.log" 2>&1 && break
+        now=$(date +%s); up=$((now - t0))
+        [ "$up" -lt 60 ] && n=$((n + 1)) || n=0 # a minute up is a healthy run; shorter keeps counting
+        echo "$(date '+%F %T') $1 exited after ${up}s (fast exit $n)" >> "$state/rice.log"
+        tail -n 500 "$state/rice.log" > "$state/rice.log.tmp" 2>/dev/null && mv "$state/rice.log.tmp" "$state/rice.log"
+        if [ "$n" -ge 5 ]; then
+            # the shell is the notification server and it is down: hyprctl notify still lands
+            hyprctl notify -1 15000 "rgb(ff3b30)" "The shell keeps crashing. Stopped restarting it. Run: rice restart" >/dev/null 2>&1
+            notify-send -a Galaga -u critical "The shell keeps crashing" "Stopped restarting it. Run: rice restart" 2>/dev/null
+            break
+        fi
+        [ -n "$WAYLAND_DISPLAY" ] && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ] && break
+        # delayed: the notice needs the restarted shell's notification server to exist
+        ( sleep 5; [ -n "$(pids "$1")" ] && notify-send -a Galaga "The shell crashed" "It restarted by itself." ) >/dev/null 2>&1 &
+        case $n in 0|1) sleep 1 ;; 2) sleep 2 ;; 3) sleep 5 ;; *) sleep 10 ;; esac
+        # a stop during the backoff removed the keeper file: stay dead
+        [ "$(cat "$state/keeper" 2>/dev/null)" = "$$" ] || break
+        stop "$1" keep # clear any half-dead copy before the new one takes the dbus names
+    done
+    [ "$(cat "$state/keeper" 2>/dev/null)" = "$$" ] && rm -f "$state/keeper"
+}
+run() { setsid -f "$0" keep "$1" >/dev/null 2>&1 < /dev/null; }
+
 case $1 in
     "") echo "$cur" ;;
     list) for f in "$q"/*/rice.json; do basename "$(dirname "$f")"; done ;;
-    start) [ -n "$(pids "$cur")" ] && exit 0; mkdir -p "$state"; term "$cur"; exec qs -p "$q/$cur" -d ;;
-    restart) term "$cur"; stop "$cur"; hyprctl reload >/dev/null; exec qs -p "$q/$cur" -d ;; # the reload also clears a stuck hypr error bar
+    start) [ -n "$(pids "$cur")" ] && exit 0; keeper_pid >/dev/null && exit 0; mkdir -p "$state"; term "$cur"; run "$cur" ;;
+    restart) mkdir -p "$state"; term "$cur"; stop "$cur"; hyprctl reload >/dev/null; run "$cur" ;; # the reload also clears a stuck hypr error bar
+    keep) [ -f "$q/$2/rice.json" ] || exit 1; mkdir -p "$state"; keep "$2" ;;
     kill) stop "$cur" ;;
     switch)
         [ -f "$q/$2/rice.json" ] || { echo "rice: no such shell \"$2\"" >&2; exit 1; }
@@ -97,7 +146,7 @@ case $1 in
         stop "$cur"
         hyprctl reload >/dev/null # drop the previous shell's look: the new one layers its own over the hypr config
         term "$2"
-        exec qs -p "$q/$2" -d ;;
+        run "$2" ;;
     lock) pgrep -f '^qs .*/lock[.]qml' >/dev/null || exec qs -p "$q/$cur/lock.qml" ;;
     pick)
         if [ "$cur" = galaga ] && qs -p "$q/$cur" ipc call colourpicker toggle >/dev/null 2>&1; then exit 0; fi

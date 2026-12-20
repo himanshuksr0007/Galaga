@@ -290,7 +290,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
-  notice, and the game-mode
+  notice, the shell keeper that brings it back after a crash, and the game-mode
   and quick-outputs ports below.
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
@@ -304,7 +304,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
   portrait scale fix, the monitor/input guards.
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.
 - [**juanillo (juanitocaminante1989)**](https://github.com/juanitocaminante1989/glyph-rice):
-  idle lock, screen-off and sleep times per power mode.
+  idle lock, screen-off and sleep times per power mode, and the wayland-drop respawn.
 - [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
   [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
   with started/saved/failed notices and a cancelled region pick staying silent.
