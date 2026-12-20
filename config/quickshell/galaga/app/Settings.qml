@@ -286,7 +286,7 @@ FloatingWindow {
                     Lb { x: 10; visible: !win.query; text: "appearance"; px: 10.5; color: Theme.mute; topPadding: 14; bottomPadding: 4 }
                     NavRow { pid: "appearance"; icon: "\u{F03D8}"; label: "Appearance"; keys: "appearance colour color theme palette style wallpaper home name dark light" }
                     NavRow { pid: "desktop"; icon: "\u{F056E}"; label: "Desktop & Deck"; keys: "desktop deck bar home bento widgets tray desktops names wallpaper" }
-                    NavRow { pid: "displays"; icon: "\u{F0379}"; label: "Displays"; keys: "display screen monitor resolution scale hz refresh brightness night light arrange" }
+                    NavRow { pid: "displays"; icon: "\u{F0379}"; label: "Displays"; keys: "display screen monitor resolution scale hz refresh brightness night light warmth kelvin blue light sunset auto arrange" }
                     NavRow { pid: "windows"; icon: "\u{F05AF}"; label: "Windows"; keys: "windows gaps border rounding blur shadow motion game panels" }
                     NavRow { pid: "lock"; icon: "\u{F033E}"; label: "Lock"; keys: "lock screen photo wallpaper clock face greeter password" }
                     Lb { x: 10; visible: !win.query; text: "power"; px: 10.5; color: Theme.mute; topPadding: 14; bottomPadding: 4 }

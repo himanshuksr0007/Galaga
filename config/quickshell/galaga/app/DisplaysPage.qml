@@ -233,10 +233,26 @@ Item {
                 spacing: 10
                 SetHead { text: "night light" }
                 SetCard {
-                    SetToggle { label: "night light"; on: Sys.night; onFlip: want => Sys.toggleNight() }
+                    SetPick {
+                        label: "night light"
+                        opts: ["off", "on", "auto"]
+                        cur: ["off", "on", "auto"].indexOf(Sys.nightMode)
+                        seg: 64
+                        divider: false
+                        onPicked: i => Sys.setNightMode(["off", "on", "auto"][i])
+                    }
+                    Lb {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        topPadding: 4
+                        px: 10.5
+                        text: Sys.nightMode === "auto"
+                            ? (Weather.sun ? `auto — warm from sunset to sunrise${Sys.night ? ", on now" : ""}` : "auto — waiting for sunrise and sunset times")
+                            : "auto follows sunset and sunrise"
+                    }
                     Row {
                         topPadding: 8
-                        Dial { label: "warmth · k · all screens"; from: 2500; to: 6500; step: 100; value: Rules.store.warmth; onMoved: v => { Rules.store.warmth = v; if (Rules.store.night) Rules.night(); } }
+                        Dial { label: "warmth · k · all screens"; from: 2500; to: 6500; step: 100; value: Rules.store.warmth; onMoved: v => { Rules.store.warmth = v; if (Sys.night) Rules.night(true); } }
                     }
                 }
             }

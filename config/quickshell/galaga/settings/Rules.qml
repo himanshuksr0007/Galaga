@@ -39,7 +39,8 @@ Singleton {
             // pos is relative to the main screen, which then sits at 0x0
             property var outs: ({})
             property int brightness: 62
-            property bool night: false
+            property bool night: false    // legacy bool, mirrored from nightMode ("on") for anything still reading it
+            property string nightMode: "" // "off" | "on" | "auto" (sunset to sunrise, Sys.qml); empty -- not migrated yet, the legacy bool decides. Auto is never the default
             property int warmth: 4300
             property int gapsIn: 6
             property int gapsOut: 14
@@ -320,8 +321,31 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", 'f="$1/hypridle.conf"; printf %s "$2" | cmp -s - "$f" && pgrep -x hypridle >/dev/null && exit; '
                                        + 'printf %s "$2" > "$f"; pkill -x hypridle; exec hypridle -c "$f"', "sh", dir, conf]);
     }
-    function night() {
-        Quickshell.execDetached(["sh", "-c", store.night ? `pkill -x hyprsunset; exec hyprsunset -t ${store.warmth}` : "pkill -x hyprsunset"]);
+    // the effective mode: a stored nightMode wins; before migration the legacy
+    // bool decides (true -> "on", false -> "off" -- never "auto")
+    readonly property string nightModeEff: ["off", "on", "auto"].includes(store.nightMode) ? store.nightMode
+        : store.night ? "on" : "off"
+    function setNightMode(m) {
+        if (!["off", "on", "auto"].includes(m)) return;
+        store.nightMode = m;
+        store.night = m === "on";
+    }
+    // apply warmth (true) or identity (false) through the running hyprsunset
+    // daemon's IPC -- no restart, no flash. No daemon yet: start one at
+    // identity, give it a beat, then talk to it. IPC refused (old hyprsunset,
+    // no daemon support): fall back to the old restart/kill so the setting
+    // still takes. No hyprsunset installed: quietly nothing, as before.
+    // Called with no argument it applies the manual mode; "auto" is Sys's
+    // solar call and passes the answer in
+    function night(warm) {
+        const on = warm === undefined ? nightModeEff === "on" : !!warm;
+        Quickshell.execDetached(["sh", "-c",
+            'command -v hyprsunset >/dev/null || exit 0; '
+            + 'if ! pgrep -x hyprsunset >/dev/null; then [ "$2" = on ] || exit 0; hyprsunset -i >/dev/null 2>&1 & sleep 0.3; fi; '
+            + 'if [ "$2" = on ]; then hyprctl hyprsunset temperature "$1" >/dev/null 2>&1 && exit 0; '
+            + 'pkill -x hyprsunset; exec hyprsunset -t "$1"; '
+            + 'else hyprctl hyprsunset identity >/dev/null 2>&1 && exit 0; pkill -x hyprsunset; fi',
+            "sh", String(Math.max(1000, Math.min(10000, Math.round(store.warmth)))), on ? "on" : "off"]);
     }
 
     // is anything serving the profiles? PowerProfiles (Quickshell.Services.UPower) is only a proxy:

@@ -125,7 +125,10 @@ Singleton {
     // The listener dying falls back to a knock once a minute, and Quick still asks for a
     // fresh read when it opens (pollAir)
     property bool rec: false
-    readonly property bool night: Rules.store.night
+    readonly property string nightMode: Rules.nightModeEff
+    // warm right now: manual on, or auto between sunset and sunrise
+    readonly property bool night: nightMode === "on" || (nightMode === "auto" && afterSunset)
+    property bool afterSunset: false
     property bool air: false
     Process {
         id: recPoll
@@ -222,7 +225,31 @@ Singleton {
         if (Theme.state.recArea) slurpProc.running = true;
         else startRecording(0, ["-w", Hyprland.focusedMonitor?.name ?? "screen"]);
     }
-    function toggleNight() { Rules.store.night = !night; Rules.night(); }
+    // night light: off / on / auto. Auto is the solar schedule in-shell
+    // (the source fork's external service is not in its repo): warmth from
+    // Weather.sun's sunset to its sunrise, re-checked on the same 30 s
+    // cadence as the theme schedule, so suspend across sunset catches up.
+    // No sun times yet (offline first boot): hold identity rather than
+    // invent a schedule; the first weather reply applies the right side.
+    // Entering auto applies at once, not at the next tick
+    property var nightApplied: null // last warmth answer sent to hyprsunset; null -- nothing sent yet
+    function applyNight(force) {
+        if (nightMode === "auto") {
+            const sun = Weather.sun, now = new Date();
+            afterSunset = !!sun && (now >= sun.set || now < sun.rise);
+        }
+        if (force || nightApplied !== night) {
+            nightApplied = night;
+            Rules.night(night);
+        }
+    }
+    function setNightMode(m) { Rules.setNightMode(m); applyNight(true); }
+    function toggleNight() { setNightMode(nightMode === "off" ? "on" : nightMode === "on" ? "auto" : "off"); }
+    Timer { interval: 30000; repeat: true; running: root.nightMode === "auto"; onTriggered: root.applyNight() }
+    Connections {
+        target: Weather
+        function onSunChanged() { if (root.nightMode === "auto") root.applyNight(); }
+    }
 
     // ---- keyboard notices (settings -> notifications, all off by default): caps/num state and
     // the active layout, from Hyprland. The lock keys arrive as a non-consuming release bind

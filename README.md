@@ -331,6 +331,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**Patrick Lino**](https://github.com/patricks-js/glyph-rice): the keybinds list
   on Super+/, and the systemd-inhibit leg of caffeine.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
+- [**malievo**](https://github.com/malievo/glyph-rice): night light through
+  hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented
+  in-shell from the weather service's sunrise and sunset, since the source
+  fork's external schedule service is not in its repo.
 
 The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at
 `~/.config/quickshell/galaga/services/sessions.py` (merge into any hooks you already

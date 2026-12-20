@@ -355,7 +355,7 @@ ShellRoot {
     Component.onCompleted: {
         hypr();
         if (Theme.state.paint) Theme.apps(); // rice start points the links at term/ -- the colour must be brought back
-        Rules.night();
+        Sys.applyNight(true); // manual mode, or auto settled against the sun times on hand
         Rules.idle();
         autoTheme();
         // the hotspot has a password from the very first boot: rolled once,
