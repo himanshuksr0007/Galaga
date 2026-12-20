@@ -303,6 +303,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**SenulMapa**](https://github.com/SenulMapa/glyph-rice): the lock length-hiding idea, the
   portrait scale fix, the monitor/input guards.
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.
+- [**juanillo (juanitocaminante1989)**](https://github.com/juanitocaminante1989/glyph-rice):
+  idle lock, screen-off and sleep times per power mode.
 - [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
   [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
   with started/saved/failed notices and a cancelled region pick staying silent.

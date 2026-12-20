@@ -46,7 +46,7 @@ FloatingWindow {
         bt: ["BLUETOOTH", "paired and nearby devices · adapter"],
         network: ["NETWORK", "devices and saved connections"],
         vpn: ["VPN", "clash verge and networkmanager tunnels"],
-        battery: ["BATTERY", "charge · power modes · shell performance"],
+        battery: ["BATTERY", "charge · power modes · idle · shell performance"],
         mouse: ["MOUSE & TOUCHPAD", "pointer and pad · applied live by the shell"],
         keyboard: ["KEYBOARD", "repeat · layout switch"],
         features: ["FEATURES", "one switch each · the shell itself"],
@@ -290,7 +290,7 @@ FloatingWindow {
                     NavRow { pid: "windows"; icon: "\u{F05AF}"; label: "Windows"; keys: "windows gaps border rounding blur shadow motion game panels" }
                     NavRow { pid: "lock"; icon: "\u{F033E}"; label: "Lock"; keys: "lock screen photo wallpaper clock face greeter password" }
                     Lb { x: 10; visible: !win.query; text: "power"; px: 10.5; color: Theme.mute; topPadding: 14; bottomPadding: 4 }
-                    NavRow { pid: "battery"; icon: "\u{F0079}"; label: "Battery"; keys: "battery power saver mode performance health charge" }
+                    NavRow { pid: "battery"; icon: "\u{F0079}"; label: "Battery"; keys: "battery power saver mode performance health charge idle lock screen off sleep" }
                     Lb { x: 10; visible: !win.query; text: "devices"; px: 10.5; color: Theme.mute; topPadding: 14; bottomPadding: 4 }
                     NavRow { pid: "mouse"; icon: "\u{F037D}"; label: "Mouse & Touchpad"; keys: "mouse touchpad trackpad pointer scroll tap accel speed" }
                     NavRow { pid: "keyboard"; icon: "\u{F030C}"; label: "Keyboard"; keys: "keyboard repeat rate delay layout switch input" }

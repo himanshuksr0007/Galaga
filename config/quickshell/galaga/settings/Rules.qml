@@ -80,10 +80,20 @@ Singleton {
             // top-level input keywords, so the wheel inverts/speeds without touching the pad
             property bool mouseNatural: false
             property int mouseScroll: 100 // % — the mouse's scroll_factor 1.0
-            // Idle: minutes, 0 -- never
+            // Idle: minutes, 0 -- never. The plain triple is balanced; the other
+            // power modes inherit it until set (-1), battery saver included
             property int lockAfter: 3
             property int dpmsAfter: 5
             property int sleepAfter: 10
+            property int batLock: -1
+            property int batDpms: -1
+            property int batSleep: -1
+            property int saverLock: -1
+            property int saverDpms: -1
+            property int saverSleep: -1
+            property int perfLock: -1
+            property int perfDpms: -1
+            property int perfSleep: -1
             property bool hibernate: true // suspend-then-hibernate
             // System
             property bool roman: true
@@ -276,6 +286,27 @@ Singleton {
     // so a shell restart does not reset the idle counter. inhibit_sleep = 3 -- sleep waits until the lock is up (hypridle itself
     // only waits like that for hyprlock): otherwise the machine slept with qs half-started, and on wake the monitors blink --
     // one dropping in the first ~0.5 s of the lock's life kills qs
+    // idle times per power mode (0 battery saver, 1 saver, 2 balanced, 3 performance;
+    // i: 0 lock, 1 screen off, 2 sleep). -1 inherits balanced, 0 is never
+    readonly property var idleKeys: [["batLock", "batDpms", "batSleep"], ["saverLock", "saverDpms", "saverSleep"],
+                                     ["lockAfter", "dpmsAfter", "sleepAfter"], ["perfLock", "perfDpms", "perfSleep"]]
+    function idleMin(p, i) {
+        const v = store[idleKeys[Math.max(0, Math.min(3, p))][i]];
+        return v < 0 ? store[idleKeys[2][i]] : v;
+    }
+    function setIdleMin(p, i, v) { store[idleKeys[Math.max(0, Math.min(3, p))][i]] = v; }
+    function idleFollows(p) { return p !== 2 && [0, 1, 2].every(i => store[idleKeys[p][i]] < 0); }
+    function setIdleFollow(p, on) {
+        if (p === 2) return;
+        for (let i = 0; i < 3; i++)
+            store[idleKeys[p][i]] = on ? -1 : idleMin(p, i); // off: materialise, marks don't jump
+    }
+    // a mode change rewrites hypridle only if that mode's times actually differ
+    // (idle()'s cmp guard); debounced -- setMode flips ultra before the profile,
+    // so the mode passes through a neighbour on the way
+    onModeChanged: if (idleDone) idleDebounce.restart()
+    // 300 ms: the profile lands via D-Bus after ultra flips; cover the transit
+    Timer { id: idleDebounce; interval: 300; onTriggered: root.idle() }
     function idle() {
         idleDone = true;
         const s = store, dpms = a => `hyprctl eval 'hl.dispatch(hl.dsp.dpms({action = "${a}"}))'`;
@@ -283,8 +314,8 @@ Singleton {
         const conf = "# demonshot: written by Rules.idle() from rules.json, do not edit by hand\n"
             + "general {\n    lock_cmd = ~/.config/quickshell/rice/rice lock\n    inhibit_sleep = 3\n"
             + `    before_sleep_cmd = loginctl lock-session\n    after_sleep_cmd = ${dpms("on")}\n}\n`
-            + at(s.lockAfter, "loginctl lock-session") + at(s.dpmsAfter, dpms("off"), dpms("on"))
-            + at(s.sleepAfter, hibernateOn ? "systemctl suspend-then-hibernate" : "systemctl suspend");
+            + at(idleMin(mode, 0), "loginctl lock-session") + at(idleMin(mode, 1), dpms("off"), dpms("on"))
+            + at(idleMin(mode, 2), hibernateOn ? "systemctl suspend-then-hibernate" : "systemctl suspend");
         Quickshell.execDetached(["sh", "-c", 'f="$1/hypridle.conf"; printf %s "$2" | cmp -s - "$f" && pgrep -x hypridle >/dev/null && exit; '
                                        + 'printf %s "$2" > "$f"; pkill -x hypridle; exec hypridle -c "$f"', "sh", dir, conf]);
     }

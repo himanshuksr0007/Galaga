@@ -17,6 +17,7 @@ Item {
     readonly property var bat: UPower.displayDevice
     readonly property bool hasBat: bat ? !!bat.isLaptopBattery : false
     property real health: -1
+    property int idleEd: 2 // power mode whose idle times are being edited; reset to the current mode on open
     property string cycles: ""
 
     opacity: active ? 1 : 0
@@ -44,7 +45,8 @@ Item {
         || (bat.state === UPowerDeviceState.Discharging && bat.timeToEmpty > 0))
 
     onActiveChanged: {
-        if (!active) return;
+        if (!active) { lk.flush(); dp.flush(); zz.flush(); return; } // a pending mark edit lands before unload
+        pg.idleEd = Math.min(Rules.mode, Rules.modeCount - 1);
         Rules.checkPower();
         if (!healthProc.running) healthProc.running = true;
     }
@@ -219,20 +221,34 @@ Item {
                 }
             }
 
-            // idle: minutes without input before sleep, on one scale. The
-            // lock and screen-off marks used to live here; they are lock
-            // behaviour, so they moved to the lock page (one setting, one
-            // home). Past 60 — never
+            // idle: lock, screen off and sleep on one scale, per power mode --
+            // the picker chooses whose times the marks edit, and a mode that
+            // was never edited follows balanced. One home for all three, here
+            // with the power modes. Past 60 — never
             Column {
                 width: parent.width
                 spacing: 10
-                SetHead { text: "idle" }
+                SetHead { text: "idle · " + Rules.modes[pg.idleEd].name }
                 SetCard {
+                    SetPick {
+                        label: "power mode"
+                        seg: 92 // "battery saver" fits its segment
+                        opts: Rules.modes.slice(0, Rules.modeCount).map(m => m.name)
+                        cur: pg.idleEd
+                        onPicked: i => pg.idleEd = i
+                    }
+                    SetToggle {
+                        label: "follow balanced"
+                        sub: "this mode uses the balanced idle times"
+                        visible: pg.idleEd !== 2
+                        on: Rules.idleFollows(pg.idleEd)
+                        onFlip: want => { Rules.setIdleFollow(pg.idleEd, want); Rules.idle(); }
+                    }
                     Item {
                         id: idleLine
                         width: parent.width
-                        height: 268
-                        readonly property var at: [zz.v]
+                        height: 340
+                        readonly property var at: [lk.v, dp.v, zz.v]
 
                         Repeater {
                             model: 61
@@ -240,22 +256,24 @@ Item {
                                 required property int index
                                 readonly property int lvl: idleLine.at.filter(m => m && m <= index).length
                                 x: index * 12 - 3
-                                y: 224
+                                y: 296
                                 width: 7
                                 height: 7
                                 radius: 3.5
-                                color: [Theme.fg, Theme.s3][lvl]
+                                color: lvl ? Theme.s3 : Theme.fg
                             }
                         }
                         // never -- an empty ring beyond the scale
-                        Rectangle { x: 62 * 12 - 6; y: 221; width: 13; height: 13; radius: 6.5; color: "transparent"; border { width: 1; color: Theme.mute } }
+                        Rectangle { x: 62 * 12 - 6; y: 293; width: 13; height: 13; radius: 6.5; color: "transparent"; border { width: 1; color: Theme.mute } }
                         Repeater {
                             model: [0, 15, 30, 45, 60]
-                            Lb { required property int modelData; x: modelData * 12 - width / 2; y: 246; text: modelData; px: 10 }
+                            Lb { required property int modelData; x: modelData * 12 - width / 2; y: 318; text: modelData; px: 10 }
                         }
-                        Lb { x: 62 * 12 - width / 2; y: 246; text: "never"; px: 10 }
+                        Lb { x: 62 * 12 - width / 2; y: 318; text: "never"; px: 10 }
 
-                        Mark { id: zz; row: 0; label: Rules.hibernateOn ? "sleep · hibernate" : "sleep"; value: Rules.store.sleepAfter; onMoved: v => { Rules.store.sleepAfter = v; Rules.idle(); } }
+                        Mark { id: lk; row: 0; label: "lock"; value: Rules.idleMin(pg.idleEd, 0); onMoved: (v, ed) => { Rules.setIdleMin(ed, 0, v); Rules.idle(); } }
+                        Mark { id: dp; row: 1; label: "screen off"; value: Rules.idleMin(pg.idleEd, 1); onMoved: (v, ed) => { Rules.setIdleMin(ed, 1, v); Rules.idle(); } }
+                        Mark { id: zz; row: 2; label: Rules.hibernateOn ? "sleep · hibernate" : "sleep"; value: Rules.idleMin(pg.idleEd, 2); onMoved: (v, ed) => { Rules.setIdleMin(ed, 2, v); Rules.idle(); } }
                     }
                     Row {
                         spacing: 26
@@ -297,20 +315,23 @@ Item {
         property string label
         property int value
         property int v: value
-        signal moved(int v)
+        signal moved(int v, int ed)
+        property int ed: 2 // mode captured when the edit started, not when the timer fires
         function put(m) {
             m = m > 60.5 ? 0 : Math.max(1, Math.round(m));
             if (m === v) return;
             v = m;
+            ed = pg.idleEd;
             wait.restart();
         }
         onValueChanged: if (!ma.pressed && !wait.running) v = value
-        Timer { id: wait; interval: 400; onTriggered: if (!ma.pressed && mk.v !== mk.value) mk.moved(mk.v) }
+        function flush() { if (wait.running && !ma.pressed && v !== value) { wait.stop(); moved(v, ed); } }
+        Timer { id: wait; interval: 400; onTriggered: if (!ma.pressed && mk.v !== mk.value) mk.moved(mk.v, mk.ed) }
 
         x: (v || 62) * 12
         y: row * 76
         width: 140
-        height: 224 - y
+        height: 296 - y
         activeFocusOnTab: true
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Left) put(v ? v - 1 : 60);
