@@ -141,6 +141,33 @@ local function record(region, sound)
     end
 end
 
+-- float toggle that lands centred at a sane size: leave fullscreen first,
+-- float, shrink to at most 960x620 (75% of the monitor, logical pixels),
+-- centre. Toggling off unfloats; Hyprland retiles. A window already
+-- smaller than the cap keeps its size -- this never grows one
+local function toggle_floating_centered()
+    local win = hl.get_active_window()
+    if not win then return end
+    if win.floating then
+        hl.dispatch(hl.dsp.window.float({ action = "off" }))
+        return
+    end
+    if win.fullscreen == true or (type(win.fullscreen) == "number" and win.fullscreen ~= 0) then
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "none" }))
+    end
+    hl.dispatch(hl.dsp.window.float({ action = "on" }))
+    local screen = hl.get_active_monitor()
+    local scale = (screen and type(screen.scale) == "number" and screen.scale > 0) and screen.scale or 1
+    local mon_w = (screen and type(screen.width) == "number") and (screen.width / scale) or 1920
+    local mon_h = (screen and type(screen.height) == "number") and (screen.height / scale) or 1080
+    local target_w = math.min(960, mon_w * 0.75)
+    local target_h = math.min(620, mon_h * 0.75)
+    if win.size and type(win.size.x) == "number" and win.size.x > 0 then target_w = math.min(target_w, win.size.x) end
+    if win.size and type(win.size.y) == "number" and win.size.y > 0 then target_h = math.min(target_h, win.size.y) end
+    hl.dispatch(hl.dsp.window.resize({ x = math.floor(target_w), y = math.floor(target_h), relative = false }))
+    hl.dispatch(hl.dsp.window.center())
+end
+
 return {
     toggle_special       = toggle_special,
     minimise_active      = minimise_active,
@@ -151,4 +178,5 @@ return {
     resize_active_window = resize_active_window,
     wsaction             = wsaction,
     move_actions         = move_actions,
+    toggle_floating_centered = toggle_floating_centered,
 }
