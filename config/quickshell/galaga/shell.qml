@@ -367,6 +367,8 @@ ShellRoot {
     Binding { target: SysStats; property: "processesWanted"; value: deck.performanceOpen }
     Binding { target: SysStats; property: "uptimeWanted"; value: shell.taskPerformanceOpen }
     Binding { target: Media; property: "positionWanted"; value: deck.positionWanted || Array.from(screenSurfaces.instances).some(surface => surface.homePositionWanted || surface.barMusicWanted) }
+    Binding { target: Lyrics; property: "active"; value: deck.lyricsActive }
+    Binding { target: Media; property: "lyricsWanted"; value: deck.lyricsActive }
     Binding { target: Dev; property: "watch"; value: Theme.state.featDev && Theme.state.bar.includes("git") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
     Binding { target: Dev; property: "active"; value: Array.from(screenSurfaces.instances).some(surface => surface.barObj.gitOpen) }
     Binding { target: SysStats; property: "barWanted"; value: !Theme.perfLite && Theme.state.bar.includes("sys") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }

@@ -18,12 +18,17 @@ Scope {
     // "min" (minimised windows) is a fixed section at the right end: a state file saved before
     // it existed does not list it, so it is appended when missing rather than staying invisible
     readonly property var ids: { const l = Theme.state.deck.filter(id => Theme.decks.includes(id)); if (!l.includes("min")) l.push("min"); return l; }
-    readonly property int h: 232 // section height in layout pixels
+    // section height in layout pixels; the lyrics block grows every
+    // section together, only while its toggle is on and media is present
+    readonly property bool lyricsWanted: Theme.state.featLyrics && ids.includes("media")
+    readonly property int h: 232 + (lyricsWanted ? 132 : 0)
 
     readonly property bool showing: on !== null && Quickshell.screens.includes(on)
     readonly property bool performanceOpen: showing && ids.includes("perf")
     readonly property bool networkOpen: showing && ids.includes("net")
     readonly property bool positionWanted: showing && ids.includes("media")
+    // lyrics fetch only in this state: toggle on, deck open, media section present
+    readonly property bool lyricsActive: showing && lyricsWanted
 
     // opening re-syncs the window model, or a window parked before the deck first
     // opened can take minutes to show in the minimised section: Quickshell's
@@ -376,6 +381,18 @@ Scope {
                     }
                     Item { width: 1; height: 8 }
                     Controls { anchors.horizontalCenter: parent.horizontalCenter; size: 20; play: 48 }
+                    Item { width: 1; height: 8; visible: root.lyricsWanted }
+                    // synced lyrics (settings -> features, off by default):
+                    // the section is taller by exactly this block while on
+                    Loader {
+                        visible: root.lyricsWanted
+                        active: root.lyricsWanted
+                        width: parent.width
+                        height: 124
+                        sourceComponent: Component {
+                            LyricsView { width: 240; height: 124 }
+                        }
+                    }
                 }
             }
 

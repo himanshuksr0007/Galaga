@@ -10,8 +10,9 @@ import QtQuick
 // "first" landed on it the moment playback paused: every surface went to
 // "Nothing on" and the controls talked to the empty player. A paused
 // player keeps its title, art and length, so it stays the shown one.
-// No lyrics lookup: nothing showed the text, but every track title was
-// being sent to lrclib.net
+// Lyrics are opt-in (settings -> features, off by default): only then,
+// and only while the deck is open, does services/Lyrics send the track
+// name to lrclib.net. With the toggle off nothing is ever sent.
 Singleton {
     id: root
 
@@ -22,7 +23,9 @@ Singleton {
     // an eliding Text wraps onto a second line and the layout comes apart
     readonly property string title: flat(player?.trackTitle)
     readonly property string artist: flat(player?.trackArtist)
+    readonly property string album: flat(player?.trackAlbum)
     property bool positionWanted: false
+    property bool lyricsWanted: false // deck open with lyrics on: poll position faster so lines land on time
     readonly property real position: positionWanted && player?.positionSupported ? player.position : 0
 
     function flat(s) {
@@ -38,7 +41,7 @@ Singleton {
     // display is visible, also refresh the binding as the track advances.
     Timer {
         running: root.positionWanted && root.playing && (root.player?.positionSupported ?? false)
-        interval: 1000
+        interval: root.lyricsWanted ? 250 : 1000
         repeat: true
         onTriggered: root.player?.positionChanged()
     }

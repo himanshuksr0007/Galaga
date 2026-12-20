@@ -369,7 +369,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**GloomyGuava**](https://github.com/GloomyGuava/glyph-rice): the bar
   music piece — a progress ring in the tray (palette only, hidden with no
   player) opening the shared player card with its pacman progress row;
-  reworked here so home and the bar draw one card, not two copies.
+  reworked here so home and the bar draw one card, not two copies. And
+  synced lyrics from LRCLIB in the deck — off by default in
+  settings → features; while on, track names go to lrclib.net only with
+  the deck open, and nothing is cached on disk.
 - [**malievo**](https://github.com/malievo/glyph-rice): night light through
   hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented
   in-shell from the weather service's sunrise and sunset, since the source
