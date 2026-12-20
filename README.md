@@ -136,6 +136,7 @@ sits centred in Doto. Apps that draw their own buttons (GTK, Firefox, Zen) keep 
 | **Prefs** | settings, bar and home layout | `Super` `I` |
 | **Shot** | screenshots, editor, recording, grab-text and QR modes (`shell:shotScreen` / `shotWindow` / `shotRecord` open straight in a mode) | `Print` |
 | **Clip** | clipboard history | `Super` `V` |
+| **Binds** | searchable keybinds list | `Super` `/` |
 | **Share** | clipboard to the LAN via LocalSend | `Super` `Ctrl` `S` |
 | **Charms** | emoji, kaomoji, symbols | `Super` `.` |
 | **Walls** | wallpapers as dots — or vivid, in their own colours | `Super` `Shift` `W` |
@@ -316,6 +317,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yash-3933**](https://github.com/yash-3933): capture shortcuts that open the panel
   in screen, window or record mode.
+- [**Patrick Lino**](https://github.com/patricks-js/glyph-rice): the keybinds list
+  on Super+/.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
 
 The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at

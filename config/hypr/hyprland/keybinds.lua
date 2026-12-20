@@ -31,7 +31,7 @@ for _, key in ipairs({
     -- Super+<key> binds below
     "Q", "W", "E", "R", "T", "A", "D", "F", "G", "K", "L", "C", "V", "M", "N", "P",
     "Z", "X", "U", "S", "H", "I", "space", "Escape",
-    "Comma", "Period", "Minus", "Equal", "Backslash", "grave",
+    "Comma", "Period", "Minus", "Equal", "Backslash", "grave", "slash",
     "left", "right", "up", "down",
     "Page_Up", "Page_Down", "F12",
     "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277",
@@ -43,6 +43,7 @@ end
 -- Misc
 hl.bind(vars.kbAltar, hl.dsp.global("shell:altar"))
 hl.bind("SUPER + I", hl.dsp.global("shell:settings"))
+hl.bind(vars.kbBinds, hl.dsp.global("shell:binds")) -- keybinds list; "slash" is in the tap-Super interrupt list above
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.global("shell:taskmgr")) -- task manager, the windows combo
 hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
 hl.bind("SUPER + P", hl.dsp.global("shell:pact"))

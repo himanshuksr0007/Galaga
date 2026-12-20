@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import "app"
 import "bar"
+import "binds"
 import "buds"
 import "cal"
 import "charms"
@@ -213,6 +214,11 @@ ShellRoot {
     // job (cliphist is fed by the wl-paste watchers in hyprland's execs, the
     // overviews read Hyprland on open): like the wallpaper picker, they load
     // on first open and unload once fully closed
+    property bool bindsOpen: false
+    LazyLoader { id: bindsL; active: shell.bindsOpen; Binds {
+        Component.onCompleted: open()
+        onDismissed: shell.bindsOpen = false
+    } }
     property bool clipOpen: false
     LazyLoader { id: clipL; active: shell.clipOpen; Clip {
         Component.onCompleted: open()
@@ -459,6 +465,7 @@ ShellRoot {
     Shortcut { name: "quick"; description: "quick settings"; onPressed: { shell.toggleQuick(shell.focusedScreen()); } }
     Shortcut { name: "ward"; description: "quick settings"; onPressed: { shell.toggleQuick(shell.focusedScreen()); } } // Super+N in demonshot -- same toggles
     Shortcut { name: "settings"; description: "settings"; onPressed: shell.toggleSettings() }
+    Shortcut { name: "binds"; description: "keybinds list"; onPressed: shell.bindsOpen && bindsL.item ? bindsL.item.toggle() : (shell.bindsOpen = true) }
     Shortcut { name: "taskmgr"; description: "task manager"; onPressed: shell.toggleTaskMgr() }
     Shortcut { name: "snapleft"; description: "snap window left"; onPressed: Snap.snapDir("left") }
     Shortcut { name: "snapright"; description: "snap window right"; onPressed: Snap.snapDir("right") }

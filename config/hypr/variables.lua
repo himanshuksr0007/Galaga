@@ -124,4 +124,5 @@ return {
     kbAltar                    = "SUPER + Space",
     kbLock                     = "SUPER + L",
     kbRestoreLock              = "SUPER + ALT + L",
+    kbBinds                    = "SUPER + Slash", -- keybinds list (shell:binds)
 }
