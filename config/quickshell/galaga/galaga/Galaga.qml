@@ -160,8 +160,15 @@ Scope {
     }
     Timer { id: noteT; interval: 3000; onTriggered: root.note = null }
     readonly property bool crit: note?.urgency === NotificationUrgency.Critical
-    // flash and island sit under the bar when it is on top and present on the focused screen (that is where they stand)
+    // flash and island sit under the bar when it is on top, present on the
+    // focused screen, and actually taking space -- an auto-hidden bar
+    // leaves no empty strip above them, and a peek or open panel does not
+    // move them (Sys.barVisible is the resting state). The pad animates,
+    // so notifications glide as the bar leaves and returns
     readonly property bool underBar: Theme.state.barAt === "top" && Theme.scr(Hyprland.focusedMonitor?.name, "bar")
+        && (Sys.barVisible[Hyprland.focusedMonitor?.name] ?? true)
+    property real pad: underBar ? Math.ceil(78 * Theme.s) : 0
+    Behavior on pad { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
     // tiles over a fullscreen window (settings -> notifications): off -- new tiles wait in
     // quick settings and the ones up leave; a critical tile still shows, it is an alarm
     readonly property bool popupsAllowed: Theme.state.notifyFullscreen || !Game.fullscreen
@@ -175,7 +182,7 @@ Scope {
         id: top
         shown: (root.popupsAllowed || root.crit) && !!root.note && Theme.state.edges
         anchors.top: true
-        margins.top: root.underBar ? Math.ceil(78 * Theme.s) : 0
+        margins.top: root.pad
         implicitWidth: Math.ceil(640 * Theme.s)
         implicitHeight: Math.ceil(30 * Theme.s)
         Seg {
@@ -204,7 +211,7 @@ Scope {
     PanelWindow {
         visible: stack.count > 0 && (root.popupsAllowed || root.crit)
         anchors.top: true
-        margins.top: root.underBar ? Math.ceil(78 * Theme.s) : 0
+        margins.top: root.pad
         implicitWidth: Math.ceil(600 * Theme.s)
         implicitHeight: Math.ceil((24 + root.most * 132) * Theme.s)
         exclusionMode: ExclusionMode.Ignore

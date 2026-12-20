@@ -11,6 +11,7 @@ import qs
 import qs.components
 import qs.services
 import qs.settings
+import "autohide.js" as AutoHide
 
 // bar: a pill at the left edge or on top -- Theme.state.barAt. First the mark (ring of 16 dots) -- launcher, the center turns red while recording or the microphone is on.
 // Workspaces as dots, window title, Doto clock in the center, tray last -- a click opens quick settings.
@@ -42,6 +43,64 @@ PanelWindow {
     exclusiveZone: Math.ceil(78 * Theme.s)
     color: "transparent"
     WlrLayershell.namespace: "galaga-bar"
+
+    // ---- auto-hide (Theme.state.barMode = "hidden", off by default): the
+    // bar leaves while this screen's desk has windows and returns on an
+    // empty desk. Reservation is exclusionMode, not exclusiveZone: the zone
+    // stays 78*s so the calendar and tray popovers that read it place
+    // correctly even from a peeked bar, while Ignore lets windows stretch
+    // into the strip and a peek overlays them with no reflow. In always
+    // mode wanted is permanently true, exclusionMode stays Auto (the
+    // default), and the menubar is exactly as before. No smart mode, edge
+    // zones or desk chips: those need the scrolling layout.
+    readonly property bool autohide: Theme.state.barMode === "hidden"
+    // this screen's desk, not the focused one: windows on the other
+    // monitor must not hide this bar. A shown special workspace decides
+    // by its own windows, not the desk under it
+    readonly property var monitor: Hyprland.monitorFor(root.screen)
+    readonly property int desk: monitor?.lastIpcObject?.specialWorkspace?.id
+        ?? monitor?.activeWorkspace?.id ?? root.active
+    readonly property int deskWins: Hyprland.toplevels.values
+        .filter(t => t.workspace?.id === root.desk).length
+    readonly property bool wanted: AutoHide.wanted(Theme.state.barMode, deskWins)
+    property bool hovered: false
+    property bool peeking: false
+    readonly property bool shown: AutoHide.shown(wanted, peeking, Sys.barMenu || powOpen || musOpen)
+    property real hideT: shown ? 1 : 0
+    Behavior on hideT { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    // the window stays mapped always, or the edge could not catch the
+    // cursor; hidden, its input mask is just the 4px edge strip. Hover
+    // alone drives the peek -- no cursor polling
+    mask: Region {
+        width: AutoHide.maskSize(root.vert, root.shown, root.width, root.height).width
+        height: AutoHide.maskSize(root.vert, root.shown, root.width, root.height).height
+    }
+    exclusionMode: wanted ? ExclusionMode.Auto : ExclusionMode.Ignore
+    function syncBarVisible() {
+        const name = root.screen?.name;
+        if (!name) return;
+        const m = Object.assign({}, Sys.barVisible);
+        m[name] = root.visible && root.wanted;
+        Sys.barVisible = m;
+    }
+    Component.onCompleted: syncBarVisible()
+    Component.onDestruction: {
+        const m = Object.assign({}, Sys.barVisible);
+        delete m[root.screen?.name ?? ""];
+        Sys.barVisible = m;
+    }
+    onVisibleChanged: syncBarVisible()
+    onWantedChanged: {
+        syncBarVisible();
+        if (wanted) {
+            peeking = false;
+            holdT.stop();
+            hideDelay.stop();
+        } else if (hovered) peeking = true;
+        else if (peeking) hideDelay.restart();
+    }
+    Timer { id: holdT; interval: Theme.state.barHoldMs; onTriggered: if (root.hovered && !root.wanted) root.peeking = true }
+    Timer { id: hideDelay; interval: 300; onTriggered: if (!root.hovered) root.peeking = false }
 
     readonly property int active: Hyprland.focusedWorkspace?.id ?? 0
     // six dots, more -- if occupied or a distant one is open
@@ -89,10 +148,26 @@ PanelWindow {
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Stage {
+        HoverHandler {
+            onHoveredChanged: {
+                root.hovered = hovered;
+                if (hovered) {
+                    hideDelay.stop();
+                    if (!root.wanted) {
+                        if (root.shown) root.peeking = true;
+                        else holdT.restart();
+                    }
+                } else {
+                    holdT.stop();
+                    if (root.peeking) hideDelay.restart();
+                }
+            }
+        }
         Rectangle {
             id: pill
-            x: 14 // from the screen edges
-            y: 14
+            x: root.vert ? AutoHide.pillOffset(root.hideT, pill.width) : 14 // slides past the left edge
+            y: root.vert ? 14 : AutoHide.pillOffset(root.hideT, pill.height) // ...or the top one
+            opacity: root.hideT
             width: root.vert ? 64 : parent.width - 28
             height: root.vert ? parent.height - 28 : 64
             radius: Theme.corner(32)

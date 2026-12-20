@@ -17,6 +17,12 @@ Singleton {
 
     // wallpaper picker open -- home changes the wallpaper immediately, without a wave: the picker already showed it
     property bool wallOpen: false
+    // a panel opened by a click from the bar is up: an auto-hidden bar stays
+    // on screen until it closes (shell.qml sets this; keyboard opens don't)
+    property bool barMenu: false
+    // screen name -> the bar there is visible by mode and taking space:
+    // the island sits under a top bar only while this is true (bar/Bar.qml)
+    property var barVisible: ({})
 
     // ---- sound ----
     readonly property var sink: Pipewire.defaultAudioSink

@@ -325,6 +325,8 @@ Singleton {
             property bool barWsApps: false // workspace dots become app icons (settings -> desktop & deck); off by default
             property bool barWsMono: true  // inactive desks' icons desaturated and dimmed; only shown while barWsApps is on
             property string barAt: "left"  // left or top; the calendar, the battery card, home, the island and the Galaga flash follow the bar
+            property string barMode: "always" // always -- as shipped; hidden -- auto-hide while the desk has windows (settings -> desktop & deck)
+            property int barHoldMs: 300    // hidden: hold the cursor at the edge this long to peek the bar
             // recording (quick/Rec, Sys.recArgs)
             property int recArea: 0        // 0 whole monitor, 1 region (slurp)
             property int recAudio: 0       // 0 no sound, 1 system, 2 microphone, 3 both on one track

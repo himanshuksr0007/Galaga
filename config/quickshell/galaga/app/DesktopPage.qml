@@ -686,6 +686,21 @@ Item {
                         onFlip: want => Theme.state.barTitle = want
                     }
                     SetToggle {
+                        label: "auto-hide"
+                        sub: "hides while the desk has windows · hold at the edge to peek"
+                        on: Theme.state.barMode === "hidden"
+                        divider: Theme.state.barMode === "hidden"
+                        onFlip: want => Theme.state.barMode = want ? "hidden" : "always"
+                    }
+                    SetSlider {
+                        visible: Theme.state.barMode === "hidden"
+                        label: "edge hold"
+                        from: 200; to: 2000; step: 100
+                        unit: "ms"
+                        value: Theme.state.barHoldMs
+                        onMoved: v => Theme.state.barHoldMs = Math.round(v)
+                    }
+                    SetToggle {
                         label: "workspace app icons"
                         sub: "occupied desks show their windows instead of a dot"
                         on: Theme.state.barWsApps

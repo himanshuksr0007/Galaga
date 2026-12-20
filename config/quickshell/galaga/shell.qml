@@ -180,6 +180,17 @@ ShellRoot {
         function onBarAtChanged() { shell.clearTray(); }
         function onBarChanged() { if (!Theme.state.bar.includes("trayApps")) shell.clearTray(); }
     }
+    // auto-hide: a panel opened by a click from the bar holds the bar on
+    // screen until every such panel closes; keyboard opens (Super, the
+    // edge strip) don't. The flag is set at the bar's own click handlers
+    // below and cleared when nothing is open any more
+    property bool barMenuHeld: false
+    readonly property bool anyBarPanel: quick.open || launcher.shown || shell.calOpen
+        || shell.powerOpen || shell.trayOpen || statusOpen(null)
+        || Array.from(screenSurfaces.instances).some(surface => surface.barObj.musOpen)
+    onAnyBarPanelChanged: if (!anyBarPanel) barMenuHeld = false
+    Binding { target: Sys; property: "barMenu"; value: shell.barMenuHeld && shell.anyBarPanel }
+
     // the settings app loads on first use, not at shell start: it is the
     // biggest object tree in the shell and most sessions never open it.
     // Closing it unloads it again -- the app asks out, the loader drops it
@@ -386,17 +397,18 @@ ShellRoot {
                     screenBar.musOpen = false;
                     if (shell.trayBar === screenBar) shell.clearTray();
                 }
-                onTrayAppsClicked: anchor => shell.toggleTray(screenBar, anchor)
-                onMarkClicked: { shell.closeStatus(null, 0); shell.closeTray(); launcher.toggle(); }
-                onTrayClicked: shell.toggleQuick(s.modelData)
-                onSoundClicked: origin => shell.toggleStatus(soundMenu, screenBar, origin)
-                onBtClicked: origin => shell.toggleStatus(btMenu, screenBar, origin)
-                onWifiClicked: origin => shell.toggleStatus(wifiMenu, screenBar, origin)
-                onPowerCardClicked: anchor => shell.toggleBarPower(screenBar, anchor)
+                onTrayAppsClicked: anchor => { shell.barMenuHeld = true; shell.toggleTray(screenBar, anchor); }
+                onMarkClicked: { shell.closeStatus(null, 0); shell.closeTray(); if (!launcher.shown) shell.barMenuHeld = true; launcher.toggle(); }
+                onTrayClicked: { if (!quick.open) shell.barMenuHeld = true; shell.toggleQuick(s.modelData); }
+                onSoundClicked: origin => { shell.barMenuHeld = true; shell.toggleStatus(soundMenu, screenBar, origin); }
+                onBtClicked: origin => { shell.barMenuHeld = true; shell.toggleStatus(btMenu, screenBar, origin); }
+                onWifiClicked: origin => { shell.barMenuHeld = true; shell.toggleStatus(wifiMenu, screenBar, origin); }
+                onPowerCardClicked: anchor => { shell.barMenuHeld = true; shell.toggleBarPower(screenBar, anchor); }
                 onStorageClicked: shell.openSettings("storage")
                 onMusicClicked: anchor => { shell.closeStatus(null, 0); shell.closeTray(); quick.close(); shell.closeMusic(screenBar); screenBar.toggleMusic(anchor); }
-                onPowerClicked: { shell.closeStatus(null, 0); shell.closeTray(); shell.togglePower(); }
+                onPowerClicked: { shell.closeStatus(null, 0); shell.closeTray(); shell.barMenuHeld = true; shell.togglePower(); }
                 onClockClicked: origin => {
+                    shell.barMenuHeld = true;
                     shell.closeStatus(null, 0);
                     shell.closeTray();
                     quick.close();

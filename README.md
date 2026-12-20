@@ -372,7 +372,12 @@ ported here change by change; every ported commit names its author in a `Co-auth
   icons in the bar (off by default, dimmed on inactive desks), the quick
   notes panel the reminders were built on, the scan codes
   that keep letter hotkeys working in any layout, and following layout events
-  by device so virtual injectors are ignored.
+  by device so virtual injectors are ignored, and bar auto-hide — off by
+  default, hidden-only here: the bar leaves while the desk has windows,
+  holding the cursor at the edge peeks it over them, panels opened from the
+  bar hold it, and notifications sit at the top when it takes no space. His
+  smart mode, edge zones and desk chips need the scrolling layout and were
+  not taken.
 
 Neovim follows the palette if you ask it to: the installer links
 `config/nvim/colors/galaga.lua` to `~/.config/nvim/colors/galaga.lua` (a file
