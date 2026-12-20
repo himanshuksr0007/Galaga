@@ -355,6 +355,7 @@ ShellRoot {
     Component.onCompleted: {
         hypr();
         if (Theme.state.paint) Theme.apps(); // rice start points the links at term/ -- the colour must be brought back
+        BatteryHistory.sample(); // instantiate the sampler with the shell, not with the first chart look
         Sys.applyNight(true); // manual mode, or auto settled against the sun times on hand
         Rules.idle();
         autoTheme();

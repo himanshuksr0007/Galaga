@@ -314,7 +314,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   portrait scale fix, the monitor/input guards.
 - [**Dimashyt**](https://github.com/Dimashyt/glyph-rice): GPU load on Intel iGPUs.
 - [**juanillo (juanitocaminante1989)**](https://github.com/juanitocaminante1989/glyph-rice):
-  idle lock, screen-off and sleep times per power mode, and the wayland-drop respawn.
+  idle lock, screen-off and sleep times per power mode, and the wayland-drop respawn,
+  and the battery history chart (live watts, 1 h and 24 h) in settings -> battery.
 - [**Eduardo J. (dexslender)**](https://github.com/dexslender/glyph-rice) and
   [**rajan9884**](https://github.com/rajan9884/glyph-rice): the recorder as a managed process,
   with started/saved/failed notices and a cancelled region pick staying silent, and

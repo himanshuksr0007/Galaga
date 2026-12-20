@@ -19,6 +19,10 @@ Item {
     property real health: -1
     property int idleEd: 2 // power mode whose idle times are being edited; reset to the current mode on open
     property string cycles: ""
+    property int histRange: 2 // history chart: 0 live watts, 1 last hour, 2 last 24 h
+    function syncLive() { BatteryHistory.liveOn = pg.active && pg.hasBat && pg.histRange === 0; }
+    onHistRangeChanged: syncLive()
+    Component.onDestruction: BatteryHistory.liveOn = false
 
     opacity: active ? 1 : 0
     visible: opacity > 0.01
@@ -45,6 +49,7 @@ Item {
         || (bat.state === UPowerDeviceState.Discharging && bat.timeToEmpty > 0))
 
     onActiveChanged: {
+        syncLive();
         if (!active) { lk.flush(); dp.flush(); zz.flush(); return; } // a pending mark edit lands before unload
         pg.idleEd = Math.min(Rules.mode, Rules.modeCount - 1);
         Rules.checkPower();
@@ -123,6 +128,131 @@ Item {
                 SetCard {
                     SetRow { label: "maximum capacity"; value: pg.health + " %"; visible: pg.health >= 0; divider: pg.cycles !== "" }
                     SetRow { label: "charge cycles"; value: pg.cycles; visible: pg.cycles !== ""; divider: false }
+                }
+            }
+
+
+            Column {
+                visible: pg.hasBat
+                width: parent.width
+                spacing: 10
+                SetHead { text: "history" }
+                SetCard {
+                    Row {
+                        spacing: 18
+                        Repeater {
+                            model: ["live", "1 h", "24 h"]
+                            Lb {
+                                required property int index
+                                required property string modelData
+                                text: modelData
+                                px: 11
+                                color: pg.histRange === index ? Theme.fg : Theme.mute
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: pg.histRange = index }
+                            }
+                        }
+                        Lb {
+                            visible: pg.histRange === 0
+                            px: 11
+                            color: Theme.fg
+                            text: BatteryHistory.watts > 0 ? `+${BatteryHistory.watts.toFixed(1)} W charging`
+                                : BatteryHistory.watts < 0 ? `${BatteryHistory.watts.toFixed(1)} W` : pg.stateText()
+                        }
+                    }
+                    Item {
+                        id: chart
+                        width: parent.width
+                        height: 120
+                        HoverHandler { id: hh; cursorShape: Qt.CrossCursor }
+                        readonly property var hit: {
+                            const d = hist.pts;
+                            if (!hh.hovered || d.length < 1) return null;
+                            const t = Date.now() / 1000 - hist.win * (1 - hh.point.position.x / width);
+                            let b = null, bd = Infinity;
+                            for (const x of d) { const dd = Math.abs(x[0] - t); if (dd < bd) { bd = dd; b = x; } }
+                            return bd <= (hist.rng === 0 ? 5 : hist.rng === 1 ? 120 : 300) ? b : null;
+                        }
+                        readonly property real hx: hit ? width - (Date.now() / 1000 - hit[0]) / hist.win * width : 0
+                        readonly property real hv: hit ? (hist.rng === 0 ? Math.abs(hit[1]) / hist.yTop : hit[1]) : 0
+                        Canvas {
+                            id: hist
+                            anchors.fill: parent
+                            readonly property int rng: pg.histRange
+                            readonly property real win: rng === 0 ? BatteryHistory.liveSpan : rng === 1 ? 3600 : BatteryHistory.span
+                            property real yTop: 10 // full scale in W (live)
+                            readonly property var pts: rng === 0 ? BatteryHistory.live : BatteryHistory.samples
+                            readonly property color lineC: pg.hasBat && pg.bat.percentage <= 0.15 && pg.bat.state === UPowerDeviceState.Discharging ? Theme.red : Theme.fg
+                            onPtsChanged: requestPaint()
+                            onRngChanged: requestPaint()
+                            onLineCChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            Connections { target: pg; function onActiveChanged() { if (pg.active) hist.requestPaint(); } }
+                            onPaint: {
+                                const g = getContext("2d"), w = width, h = height;
+                                g.reset();
+                                const live = rng === 0, span = win, gap = live ? 5 : 300;
+                                const t1 = Date.now() / 1000, t0 = t1 - span;
+                                const d = pts.filter(x => x[0] >= t0 - 120);
+                                let top = 1;
+                                if (live) { top = 10; for (const x of d) top = Math.max(top, Math.ceil(Math.abs(x[1]) / 5) * 5); }
+                                const V = x => live ? Math.abs(x[1]) / top : x[1];
+                                const X = t => (t - t0) / span * w, Y = p => h - 2 - p * (h - 4);
+                                g.strokeStyle = Theme.s3; g.lineWidth = 1;
+                                for (const p of [0, 0.5, 1]) { g.beginPath(); g.moveTo(0, Math.round(Y(p)) + 0.5); g.lineTo(w, Math.round(Y(p)) + 0.5); g.stroke(); }
+                                if (d.length < 2) return;
+                                const chg = x => live ? x[1] > 0 : x[2];
+                                g.fillStyle = Qt.rgba(lineC.r, lineC.g, lineC.b, 0.18);
+                                for (let i = 1; i < d.length; i++) {
+                                    if (!chg(d[i]) || d[i][0] - d[i - 1][0] > gap) continue;
+                                    g.beginPath();
+                                    g.moveTo(X(d[i - 1][0]), h); g.lineTo(X(d[i - 1][0]), Y(V(d[i - 1])));
+                                    g.lineTo(X(d[i][0]), Y(V(d[i]))); g.lineTo(X(d[i][0]), h);
+                                    g.closePath(); g.fill();
+                                }
+                                g.strokeStyle = lineC; g.lineWidth = 2; g.lineJoin = "round";
+                                g.beginPath();
+                                for (let i = 0; i < d.length; i++) {
+                                    const x = X(d[i][0]), y = Y(V(d[i]));
+                                    if (i === 0 || d[i][0] - d[i - 1][0] > gap) g.moveTo(x, y); else g.lineTo(x, y);
+                                }
+                                g.stroke();
+                                if (live) {
+                                    yTop = top;
+                                    g.fillStyle = Theme.mute; g.font = "10px monospace";
+                                    g.fillText(top + " W", 2, 11);
+                                }
+                            }
+                        }
+                        Rectangle { visible: chart.hit !== null; x: Math.round(chart.hx); width: 1; height: parent.height; color: Theme.mute }
+                        Rectangle {
+                            visible: chart.hit !== null
+                            width: 8; height: 8; radius: 4
+                            x: chart.hx - 4
+                            y: parent.height - 2 - chart.hv * (parent.height - 4) - 4
+                            color: hist.lineC
+                        }
+                        Lb {
+                            visible: hist.pts.length < 2
+                            anchors.centerIn: parent
+                            px: 10.5
+                            color: Theme.mute
+                            text: pg.histRange === 0 ? "reading power…" : "not enough history yet — a sample a minute"
+                        }
+                    }
+                    Row {
+                        width: parent.width
+                        Lb {
+                            width: parent.width / 2
+                            px: 10
+                            color: Theme.mute
+                            text: chart.hit ? Qt.formatDateTime(new Date(chart.hit[0] * 1000), pg.histRange === 0 ? "hh:mm:ss" : "hh:mm")
+                                + " · " + (pg.histRange === 0 ? `${chart.hit[1] > 0 ? "+" : ""}${chart.hit[1].toFixed(1)} W`
+                                    : `${Math.round(chart.hit[1] * 100)} %${chart.hit[2] ? " · charging" : ""}`)
+                                : pg.histRange === 0 ? "5 min" : pg.histRange === 1 ? "1 h" : "24 h"
+                        }
+                        Lb { width: parent.width / 2; horizontalAlignment: Text.AlignRight; px: 10; color: Theme.mute; text: "now" }
+                    }
                 }
             }
 
