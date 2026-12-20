@@ -258,12 +258,16 @@ Singleton {
     // they announce their own layout and must not speak for the physical keyboard. Nothing
     // runs while all three notices are off -- the first read seeds the state when one turns on
     property string kbd: ""
+    property var keyboardLayouts: [] // configured layouts of the main keyboard, display only (settings -> keyboard)
     property var capsLock: null
     property var numLock: null
     signal keyboardLockChanged(string key, bool enabled)
     readonly property bool kbdNotices: Theme.state.notifyCapsLock || Theme.state.notifyNumLock || Theme.state.notifyLayout
     function virtDev(name) { return /^(gswitch|ydotoold|libvirtualhid|agent-)/i.test(name ?? "") || /virtual/i.test(name ?? ""); }
     function refreshKeyboard() { if (kbdNotices) keyboardRead.restart(); }
+    // settings -> keyboard shows the configured layouts: one read on open,
+    // even with every notice off (the read itself fires no notice)
+    function readKeyboard() { keyboardRead.restart(); }
     Timer { id: keyboardRead; interval: 30; onTriggered: if (!keyboard.running) keyboard.running = true; else restart() }
     Process {
         id: keyboard
@@ -274,6 +278,9 @@ Singleton {
                 let keys;
                 try { keys = JSON.parse(text).keyboards; } catch (e) { return; }
                 const main = keys?.find(k => k.main && !root.virtDev(k.name)) ?? keys?.find(k => !root.virtDev(k.name));
+                const layouts = main?.layout?.split(",") ?? [];
+                const variants = main?.variant?.split(",") ?? [];
+                root.keyboardLayouts = layouts.map((layout, i) => variants[i] ? `${layout} (${variants[i]})` : layout).filter(Boolean);
                 if (!main) return;
                 if (!root.kbd) root.kbd = main.active_keymap ?? "";
                 const caps = root.capsLock, num = root.numLock;

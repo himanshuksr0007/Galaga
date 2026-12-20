@@ -4,10 +4,13 @@ import Quickshell.Io
 import qs
 import qs.components
 import qs.services
+import "../services/region.js" as Region
 
-// general: the computer's name, and date & time. Changes go through timedatectl /
-// hostnamectl behind pkexec; every value shown is read
-// back from the tool afterwards, never assumed.
+// general: the computer's name, date & time, and region (system locale,
+// weather location). System changes go through timedatectl / hostnamectl /
+// localectl behind pkexec; every value shown is read back from the tool
+// afterwards, never assumed. The clock format lives in appearance and the
+// time zone above -- one setting, one home, no second region page.
 Item {
     id: pg
 
@@ -19,6 +22,82 @@ Item {
     property var zones: []
     property string zoneQuery: ""
     property bool editing: false
+
+    // ---- region ----
+    property string localeName: ""
+    property var locales: []
+    property string localeQuery: ""
+    property bool localeOpen: false
+    property string pendingLocale: "" // picked, waiting for the confirm below
+    property string prevLocale: ""    // what a change replaced, for revert
+    property string localeMsg: ""
+    property bool weatherOpen: false
+    property string cityQuery: ""
+    property var cities: []
+    property string cityMsg: ""
+    readonly property var shownLocales: {
+        const q = localeQuery.trim().toLowerCase().replace(/_/g, " ");
+        return q ? locales.filter(l => l.toLowerCase().replace(/_/g, " ").includes(q)) : locales;
+    }
+    readonly property string placeName: Region.placeLabel(Theme.state.weatherPlace,
+        Quickshell.env("DEMONSHOT_LATLON") ?? "", Weather.detectedLoc)
+    function applyLocale(name) {
+        if (!name || localeSet.running) return;
+        localeMsg = "";
+        localeSet.target = name;
+        localeSet.exec(["pkexec", "localectl", "set-locale", "LANG=" + name]);
+    }
+    function searchCities() {
+        const q = cityQuery.trim();
+        if (q.length < 2 || cityProc.running) return;
+        cities = [];
+        cityMsg = "";
+        const language = Qt.locale().name.split("_")[0] || "en";
+        cityProc.exec(["curl", "-fsS", "--max-time", "12",
+            "https://geocoding-api.open-meteo.com/v1/search?count=10&language="
+            + encodeURIComponent(language) + "&name=" + encodeURIComponent(q)]);
+    }
+    Process {
+        id: localeProc
+        environment: ({ LC_ALL: "C", SYSTEMD_COLORS: "0" })
+        command: ["localectl", "--no-pager", "status"]
+        stdout: StdioCollector { onStreamFinished: pg.localeName = Region.localeFromStatus(text) }
+    }
+    Process {
+        id: localesProc
+        environment: ({ LC_ALL: "C", SYSTEMD_COLORS: "0" })
+        command: ["localectl", "--no-pager", "list-locales"]
+        stdout: StdioCollector { onStreamFinished: pg.locales = Region.localeChoices(text) }
+    }
+    Process {
+        id: localeSet
+        property string target: ""
+        property string err: ""
+        stderr: StdioCollector { onStreamFinished: localeSet.err = text }
+        onExited: code => {
+            if (code === 0) {
+                if (pg.localeName && pg.localeName !== localeSet.target)
+                    pg.prevLocale = pg.localeName;
+                pg.localeMsg = "sign out and back in to use the new locale";
+            } else {
+                pg.localeMsg = localeSet.err.trim().split("\n")[0]
+                    || "couldn't change the locale — nothing was changed";
+            }
+            pg.pendingLocale = "";
+            if (!localeProc.running) localeProc.running = true;
+        }
+    }
+    Process {
+        id: cityProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { pg.cities = Region.cityResults(JSON.parse(text)); }
+                catch (e) { pg.cityMsg = "couldn't read city results"; }
+                if (!pg.cities.length && !pg.cityMsg) pg.cityMsg = "no cities found";
+            }
+        }
+        onExited: code => { if (code !== 0 && !pg.cities.length) pg.cityMsg = "city search unavailable"; }
+    }
 
     opacity: active ? 1 : 0
     visible: opacity > 0.01
@@ -35,6 +114,8 @@ Item {
         if (!hostProc.running) hostProc.running = true;
         if (!tdProc.running) tdProc.running = true;
         if (!zones.length && !zoneProc.running) zoneProc.running = true;
+        if (!localeProc.running) localeProc.running = true;
+        if (!locales.length && !localesProc.running) localesProc.running = true;
     }
     onActiveChanged: if (active) refresh()
 
@@ -164,6 +245,215 @@ Item {
                         }
                     }
                     SetRow { label: "time zone"; value: pg.tz; divider: false }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: 10
+                SetHead { text: "region" }
+                SetCard {
+                    SetRow {
+                        label: "system locale"
+                        sub: "takes effect after sign out · Galaga's own text stays English"
+                        value: pg.localeName
+                        chevron: true
+                        clickable: true
+                        onHit: { pg.localeOpen = !pg.localeOpen; pg.pendingLocale = ""; }
+                    }
+                    Column {
+                        visible: pg.localeOpen
+                        width: parent ? parent.width : 0
+                        spacing: 6
+                        Rectangle {
+                            width: parent.width
+                            height: 38
+                            radius: Theme.corner(19)
+                            color: Theme.s2
+                            Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\u{F0349}"; font.pixelSize: 16; color: Theme.mute }
+                            TextInput {
+                                anchors { left: parent.left; leftMargin: 42; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
+                                verticalAlignment: TextInput.AlignVCenter
+                                font { family: Theme.ui; pixelSize: 14 }
+                                color: Theme.fg
+                                selectionColor: Theme.s3
+                                clip: true
+                                onTextChanged: pg.localeQuery = text
+                                Text { visible: !parent.text; text: "search locales"; font: parent.font; color: Theme.mute }
+                            }
+                        }
+                        ListView {
+                            width: parent.width
+                            height: Math.min(252, pg.shownLocales.length * 38)
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: pg.shownLocales
+                            delegate: Item {
+                                required property var modelData
+                                readonly property bool cur: modelData === pg.localeName
+                                width: parent ? parent.width : 0
+                                height: 38
+                                Rectangle {
+                                    anchors { fill: parent; leftMargin: -6; rightMargin: -6 }
+                                    radius: Theme.corner(10)
+                                    color: Theme.s2
+                                    opacity: lhov.hovered ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 140 } }
+                                }
+                                Rectangle {
+                                    visible: cur
+                                    width: 8; height: 8; radius: 4
+                                    color: Theme.accent
+                                    anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
+                                }
+                                SetLabel {
+                                    x: 24
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData
+                                    color: cur ? foreground : Theme.grey
+                                }
+                                HoverHandler { id: lhov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler {
+                                    onTapped: if (modelData !== pg.localeName) pg.pendingLocale = modelData
+                                }
+                            }
+                        }
+                        Item {
+                            visible: pg.pendingLocale !== ""
+                            width: parent.width
+                            height: pg.pendingLocale !== "" ? 104 : 0
+                            Column {
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                                spacing: 8
+                                SetLabel { text: "use " + pg.pendingLocale + "?" }
+                                Lb {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    text: "the system locale changes for other apps; sign out and back in to use it. you can revert here afterwards."
+                                    px: 10.5
+                                    color: Theme.mute
+                                }
+                                Row {
+                                    anchors.right: parent.right
+                                    spacing: 10
+                                    SetButton { label: "cancel"; onHit: pg.pendingLocale = "" }
+                                    SetButton {
+                                        label: "set locale"
+                                        onHit: pg.applyLocale(pg.pendingLocale)
+                                    }
+                                }
+                            }
+                        }
+                        Item { width: 1; height: 8 }
+                        Rectangle { width: parent.width; height: 1; color: Theme.s2 }
+                    }
+                    SetRow {
+                        label: "weather location"
+                        sub: Theme.state.weatherPlace ? "picked here" : "automatic — environment, else by IP"
+                        value: pg.placeName
+                        chevron: true
+                        clickable: true
+                        divider: pg.weatherOpen || pg.localeMsg !== ""
+                        onHit: pg.weatherOpen = !pg.weatherOpen
+                    }
+                    Column {
+                        visible: pg.weatherOpen
+                        width: parent ? parent.width : 0
+                        spacing: 6
+                        Row {
+                            width: parent.width
+                            spacing: 12
+                            Rectangle {
+                                width: parent.width - 108
+                                height: 40
+                                radius: Theme.corner(20)
+                                color: Theme.s2
+                                Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\u{F0349}"; font.pixelSize: 16; color: Theme.mute }
+                                TextInput {
+                                    id: cityIn
+                                    anchors { left: parent.left; leftMargin: 42; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    font { family: Theme.ui; pixelSize: 14 }
+                                    color: Theme.fg
+                                    selectionColor: Theme.s3
+                                    clip: true
+                                    onTextChanged: pg.cityQuery = text
+                                    onAccepted: pg.searchCities()
+                                    Text { visible: !parent.text; text: "search cities"; font: parent.font; color: Theme.mute }
+                                }
+                            }
+                            SetButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                label: "search"
+                                onHit: pg.searchCities()
+                            }
+                        }
+                        Lb {
+                            visible: pg.cityMsg !== ""
+                            text: pg.cityMsg
+                            px: 11
+                            color: Theme.mute
+                        }
+                        Repeater {
+                            model: pg.cities
+                            Item {
+                                required property var modelData
+                                width: parent ? parent.width : 0
+                                height: 38
+                                Rectangle {
+                                    anchors { fill: parent; leftMargin: -6; rightMargin: -6 }
+                                    radius: Theme.corner(10)
+                                    color: Theme.s2
+                                    opacity: chov.hovered ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 140 } }
+                                }
+                                SetLabel {
+                                    x: 24
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.label
+                                    color: Theme.grey
+                                }
+                                HoverHandler { id: chov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler {
+                                    onTapped: {
+                                        Sounds.play("tick");
+                                        Theme.state.weatherPlace = modelData;
+                                        pg.cities = [];
+                                        pg.cityMsg = "";
+                                    }
+                                }
+                            }
+                        }
+                        Item {
+                            visible: Theme.state.weatherPlace !== null
+                            width: parent.width
+                            height: Theme.state.weatherPlace !== null ? 44 : 0
+                            SetButton {
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                label: "use automatic"
+                                onHit: { Sounds.play("tick"); Theme.state.weatherPlace = null; }
+                            }
+                        }
+                    }
+                    Item {
+                        visible: pg.localeMsg !== ""
+                        width: parent ? parent.width : 0
+                        height: pg.localeMsg !== "" ? 52 : 0
+                        Lb {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            width: parent.width - 150
+                            wrapMode: Text.WordWrap
+                            text: pg.localeMsg
+                            px: 11
+                            color: Theme.grey
+                        }
+                        SetButton {
+                            visible: pg.prevLocale !== "" && pg.prevLocale !== pg.localeName
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            label: "revert to " + pg.prevLocale
+                            onHit: pg.applyLocale(pg.prevLocale)
+                        }
+                    }
                 }
             }
 

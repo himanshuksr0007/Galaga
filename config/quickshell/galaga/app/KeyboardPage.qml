@@ -10,6 +10,7 @@ Item {
     id: pg
 
     property bool active: false
+    onActiveChanged: if (active) Sys.readKeyboard()
 
     opacity: active ? 1 : 0
     visible: opacity > 0.01
@@ -101,6 +102,12 @@ Item {
                         opts: Rules.switches.map(s => s[0])
                         cur: Rules.store.kbSwitch
                         onPicked: i => { Rules.store.kbSwitch = i; Rules.input(); }
+                    }
+                    SetRow {
+                        visible: Sys.keyboardLayouts.length > 0
+                        label: "configured layouts"
+                        sub: "from Hyprland · display only"
+                        value: Sys.keyboardLayouts.join(", ")
                     }
                     SetToggle {
                         label: "shell sets input"

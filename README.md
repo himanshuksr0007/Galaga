@@ -302,7 +302,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
   Super+Shift+N here so the terminal keeps Super+T, and default apps in
   settings -> apps: shortcut picks the keybinds follow at press time (no
   pick, the Hyprland config command runs as before) and the system defaults
-  other apps open links and files with.
+  other apps open links and files with, and regional settings split into
+  their existing homes: system locale and weather location in
+  settings -> general (the 12-hour clock and time zone were already here),
+  the configured keyboard layouts shown in settings -> keyboard.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart

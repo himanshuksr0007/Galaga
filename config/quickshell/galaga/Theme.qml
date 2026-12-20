@@ -247,6 +247,7 @@ Singleton {
             property bool homeHello: true  // ... the greeting and the line under it
             property bool homeBento: true  // ... the widgets
             property bool clock24: true
+            property var weatherPlace: null // { label, lat, lon } picked in settings -> general; null -- automatic (env, else IP)
             property bool blink: true      // clock colon blinks
             property string name: ""       // in the greeting; empty -- $USER
             property bool grid: true       // dot grid on the wallpaper
