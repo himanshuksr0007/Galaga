@@ -25,13 +25,12 @@ PanelWindow {
     readonly property bool home: visible && idle(screen)
     readonly property bool statsWanted: home && bento.model.some(widget =>
         ["cpu", "ram", "gpu", "disk", "system"].includes(widget.id))
-    // cava counts if it is in the set, even one that did not fit the 3x3
     readonly property var homes: Quickshell.screens.filter(s => Theme.scr(s.name, "home") && idle(s))
     // cava is shared (the galaga edges register as "edges"): register by name (per screen), unregister on
     // the way out -- a Binding here used to own Cava.active outright
     readonly property string cavaKey: "home:" + (root.screen?.name ?? "?")
     // shell performance lite: the matrix stands down too -- cava then has no consumers and stops
-    readonly property bool cavaWant: Theme.state.homeBento && !Theme.perfLite && Media.playing && root.homes.some(s => Theme.scr(s.name, "widgets").includes("cava"))
+    readonly property bool cavaWant: Theme.state.homeBento && !Theme.perfLite && Media.playing && root.homes.some(s => Theme.shownWidgets(s.name).includes("cava")) // shown only: an off-grid cava must not keep cava running
     onCavaWantChanged: Cava.use(cavaKey, cavaWant)
     Component.onCompleted: Cava.use(cavaKey, cavaWant)
     Component.onDestruction: Cava.use(cavaKey, false)
@@ -108,25 +107,15 @@ PanelWindow {
         }
 
         // bento: cells 220, gap 20, 3x3 grid, its right edge 80 from the screen's edge (on 1920 -- from 1140, on a
-        // wider screen -- further right). Which widgets and in what order -- this screen's set (Theme.scr, settings),
-        // widths -- Theme.kinds. Left to right: does not fit in a row -- next row, does not fit in three rows -- not shown.
-        // A square with 40 rounding or a circle -- no other shapes
+        // wider screen -- further right). Placement is bento.js (Theme.packWidgets): this screen's set
+        // (Theme.scr, settings), "" holes held, off-grid not shown. Demand above derives from this
+        // placed model, so an off-grid widget polls nothing. A square with 40 rounding or a circle
         Repeater {
             id: bento
-            model: {
-                if (!Theme.state.homeBento) return []; // settings -> appearance -> home screen: the widgets off entirely
-                const out = [];
-                let r = 0, c = 0;
-                for (const id of Theme.scr(root.screen?.name, "widgets") ?? []) {
-                    const w = Theme.kinds[id];
-                    if (!w) continue;
-                    if (c + w > 3) { r++; c = 0; }
-                    if (r > 2) break;
-                    out.push({ id, x: c * 240, y: 150 + r * 240 });
-                    c += w;
-                }
-                return out;
-            }
+            model: Theme.state.homeBento
+                ? Theme.packWidgets(Theme.scr(root.screen?.name, "widgets")).placed
+                    .map(c => ({ id: c.id, x: c.col * 240, y: 150 + c.row * 240 }))
+                : [] // settings -> appearance -> home screen: the widgets off entirely
             Loader {
                 required property var modelData
                 x: stage.width - 780 + modelData.x

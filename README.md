@@ -295,7 +295,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
   and the per-app notification settings (all/quiet/off, charging and low-battery
   switches, popups over fullscreen, caps/num/layout notices) — reworked here so
   a critical notification is never dropped, even from an app set to off,
-  and his co-authored half of the webcam mirror below.
+  and his co-authored half of the webcam mirror below,
+  and the true 2D bento grid — drag preview with smart placement in
+  desktop & deck, the same pack home draws, old widget lists untouched.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart

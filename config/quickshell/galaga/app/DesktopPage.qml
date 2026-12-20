@@ -29,7 +29,7 @@ Item {
     readonly property string mon: names.includes(pickMon) ? pickMon : names[0] ?? ""
     readonly property bool multi: names.length > 1
     onActiveChanged: if (active) { pickMon = Hyprland.focusedMonitor?.name ?? pickMon; wscan.running = true; syncDeskName(); }
-    onMonChanged: homeCur = 0 // another screen has its own set -- the cursor from the last one misses
+    onMonChanged: homeSel = "" // another screen has its own set -- the selection from the last one misses
 
     // glyphs for home views, deck sections and the bar tray
     readonly property var icons: ({
@@ -96,42 +96,80 @@ Item {
         if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) return cut(key, cur);
         return -1;
     }
-    // bento layout, like home (and like grid-auto-flow in the concept): left
-    // to right, top to bottom; does not fit in a row -- next row, the hole
-    // remains; three rows, beyond that -- skipped
-    function pack(ids) {
-        let row = 0, col = 0;
-        return ids.map((w, i) => {
-            const span = Theme.kinds[w] ?? 1;
-            if (col + span > 3) {
-                row++;
-                col = 0;
-            }
-            const c = { id: w, i, row, col, span, fits: row < 3 };
-            col += span;
-            return c;
-        });
-    }
-
-    // ---- home state ----
-    property int homeCur: 0
-    readonly property var homeCells: pg.pack(pg.list("widgets"))
+    // ---- home state: true 2D placement (bento.js through Theme), the
+    // same pack home draws. Edits write serialized ids ("" holes and
+    // all) through edit(), so a screen keeps its own set once edited ----
+    property string homeSel: ""
+    readonly property var homePack: Theme.packWidgets(pg.list("widgets"))
+    readonly property var homeCells: homePack.cells.map((c, i) => Object.assign({}, c, { i }))
     readonly property var homePlaced: homeCells.filter(c => c.fits)
     readonly property var homeOff: homeCells.filter(c => !c.fits)
     readonly property int homeUsed: homePlaced.reduce((a, c) => a + c.span, 0)
-    readonly property var homeCurCell: homeCells[homeCur] ?? null
-    function homeTap(i) {
+    readonly property var homeCurCell: homeCells.find(c => c.id === homeSel) ?? homeCells[0] ?? null
+    function setWidgets(ids) { edit("widgets", a => { a.length = 0; a.push(...ids); }); }
+    function homeTap(id) {
         grid.forceActiveFocus();
-        homeCur = homeCur === i ? pg.cycle("widgets", i, Object.keys(Theme.kinds)) : i;
+        if (homeSel === id) {
+            const r = Theme.bentoSwap(pg.list("widgets"), id);
+            setWidgets(r.ids);
+            homeSel = r.nextId;
+        } else homeSel = id;
     }
-    // dropped at grid point p: on a widget -- its place, in an empty cell --
-    // after the last one before it; outside the grid -- nothing
-    function homeLand(i, p) {
-        if (p.x < 0 || p.y < 0 || p.x > grid.width || p.y > grid.height) return;
-        const at = Math.min(2, Math.floor(p.y / 184)) * 3 + Math.min(2, Math.floor(p.x / 184));
-        const hit = homePlaced.find(c => c.row * 3 + c.col <= at && at < c.row * 3 + c.col + c.span);
-        const n = homePlaced.filter(c => c.row * 3 + c.col < at).length; // fitted ones -- always the start of the list
-        homeCur = pg.move("widgets", i, hit ? hit.i : i < n ? n - 1 : n);
+    // drag preview: while a tile (or a tray circle) is over the grid, the
+    // other tiles stand where place() would put them and the label says
+    // what the drop does, before it happens
+    property string dragId: ""
+    property var dragCell: null // { row, col } under the cursor, or null off the grid
+    property bool dragPark: false // over the off-grid strip
+    readonly property var preview: dragId && dragCell
+        ? Theme.bentoPlace(pg.list("widgets"), dragId, dragCell.row, dragCell.col) : null
+    function previewCell(id) {
+        if (!preview || id === dragId) return null;
+        return preview.placed.find(c => c.id === id)
+            ?? preview.off.find(c => c.id === id) ?? null;
+    }
+    function homeDrag(id, p) {
+        dragId = id;
+        homeSel = id;
+        dragPark = p.x >= 0 && p.x <= grid.width && p.y > grid.height && p.y <= grid.height + 150;
+        dragCell = p.x >= 0 && p.y >= 0 && p.x <= grid.width && p.y <= grid.height
+            ? { row: Math.min(2, Math.floor(p.y / 184)), col: Math.min(2, Math.floor(p.x / 184)) } : null;
+    }
+    function homeDrop(id, p) {
+        homeDrag(id, p);
+        const ids = pg.list("widgets");
+        if (dragCell) setWidgets(Theme.bentoPlace(ids, id, dragCell.row, dragCell.col).ids);
+        else if (dragPark) setWidgets(Theme.bentoPark(ids, id).ids);
+        else if (homeCells.some(c => c.id === id)) setWidgets(Theme.bentoRemove(ids, id).ids);
+        dragId = "";
+        dragCell = null;
+        dragPark = false;
+    }
+    function homeKey(e) {
+        const cell = homeCurCell;
+        const dr = e.key === Qt.Key_Up ? -1 : e.key === Qt.Key_Down ? 1 : 0;
+        const dc = e.key === Qt.Key_Left ? -1 : e.key === Qt.Key_Right ? 1 : 0;
+        if ((dr || dc) && (e.modifiers & Qt.ShiftModifier)) {
+            if (cell) setWidgets(Theme.bentoStep(pg.list("widgets"), cell.id, dr, dc).ids);
+            return true;
+        }
+        if (dr || dc) {
+            if (!homeCells.length) return true;
+            const i = homeCells.indexOf(cell);
+            const n = dr ? Math.max(0, Math.min(homeCells.length - 1, i + dr * 3))
+                         : (i + dc + homeCells.length) % homeCells.length;
+            homeSel = homeCells[n].id;
+            return true;
+        }
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+            if (cell) homeTap(cell.id);
+            return true;
+        }
+        if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) {
+            if (cell) setWidgets(Theme.bentoRemove(pg.list("widgets"), cell.id).ids);
+            return true;
+        }
+        return false;
     }
 
     // ---- deck state ----
@@ -233,12 +271,7 @@ Item {
                     width: 536
                     height: 536
                     activeFocusOnTab: true
-                    Keys.onPressed: e => {
-                        const c = pg.nav(e, "widgets", pg.homeCur, Object.keys(Theme.kinds));
-                        if (c < 0) return;
-                        pg.homeCur = c;
-                        e.accepted = true;
-                    }
+                    Keys.onPressed: e => { if (pg.homeKey(e)) e.accepted = true; }
                     Repeater {
                         model: 9
                         Dots {
@@ -247,13 +280,42 @@ Item {
                             y: Math.floor(index / 3) * 184
                         }
                     }
+                    // where the dragged tile would land
+                    Rectangle {
+                        visible: !!pg.preview
+                        x: (pg.preview?.col ?? 0) * 184
+                        y: (pg.preview?.row ?? 0) * 184
+                        width: (pg.preview?.span ?? 1) * 168 + ((pg.preview?.span ?? 1) - 1) * 16
+                        height: 168
+                        radius: Theme.corner(30)
+                        color: "transparent"
+                        border { width: 2; color: Theme.accent }
+                    }
                     Repeater {
                         model: pg.homePlaced
                         Tile {
-                            x: modelData.col * 184
-                            y: modelData.row * 184
+                            inGrid: true
+                            x: (pg.previewCell(modelData.id)?.col ?? modelData.col) * 184
+                            y: (pg.previewCell(modelData.id)?.row ?? modelData.row) * 184
                         }
                     }
+                    // the drag proxy for a widget coming from the tray
+                    Tile {
+                        visible: pg.dragId !== "" && !pg.homeCells.some(c => c.id === pg.dragId) && !!pg.dragCell
+                        modelData: ({ id: pg.dragId, i: -1, row: pg.dragCell?.row ?? 0, col: pg.dragCell?.col ?? 0,
+                                      span: Theme.kinds[pg.dragId] ?? 1, fits: true })
+                        x: (pg.dragCell?.col ?? 0) * 184
+                        y: (pg.dragCell?.row ?? 0) * 184
+                        opacity: 0.85
+                    }
+                }
+                Lb {
+                    text: pg.preview?.label ? pg.preview.label
+                        : pg.dragId && pg.dragPark ? "off grid · " + pg.dragId
+                        : pg.dragId ? "drop outside to remove"
+                        : "drag to place · shift+arrows move · enter swaps kind · del removes"
+                    px: 11
+                    color: pg.dragId ? Theme.fg : Theme.mute
                 }
                 Row {
                     spacing: 16
@@ -329,13 +391,23 @@ Item {
                 }
                 Lb { text: "widgets"; px: 11; color: Theme.mute }
                 Tray {
+                    id: homeTray
                     fit: 820
                     ids: Object.keys(Theme.kinds)
                     icons: pg.icons
-                    used: Theme.state.widgets
+                    used: pg.homeCells.map(c => c.id)
                     dim: pg.homeOff.map(c => c.id)
                     widths: Theme.kinds
-                    onToggled: key => pg.homeCur = pg.flip("widgets", key, pg.homeCur)
+                    draggable: true
+                    onToggled: key => {
+                        const ids = pg.list("widgets");
+                        pg.setWidgets(pg.homeCells.some(c => c.id === key)
+                            ? Theme.bentoRemove(ids, key).ids
+                            : Theme.bentoAdd(ids, key).ids);
+                        pg.homeSel = key;
+                    }
+                    onDragMoved: (key, x, y) => pg.homeDrag(key, grid.mapFromItem(homeTray, x, y))
+                    onDragEnded: (key, x, y) => pg.homeDrop(key, grid.mapFromItem(homeTray, x, y))
                 }
             }
 
@@ -831,15 +903,23 @@ Item {
         required property var modelData // { id, i, row, col, span, fits }
         property real cell: 168
         property real gap: 16
-        readonly property bool on: pg.homeCur === modelData.i
+        property bool inGrid: false
+        readonly property bool on: pg.homeSel === modelData.id
         readonly property bool hot: on && grid.activeFocus
         readonly property bool round: pg.rounds.includes(modelData.id)
+        // during a drag preview the other tiles stand where the drop
+        // would put them (the delegate binds x/y); one pushed off-grid
+        // fades where it stands
+        readonly property bool displaced: inGrid && !!pg.preview && pg.preview.displaced.includes(modelData.id)
+        Behavior on x { enabled: tile.inGrid && !drag.active; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+        Behavior on y { enabled: tile.inGrid && !drag.active; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
         width: modelData.span * cell + (modelData.span - 1) * gap
         height: cell
         radius: round ? cell / 2 : Theme.corner(cell * 0.18)
         color: hot ? Theme.fg : modelData.fits ? Theme.s1 : "transparent"
-        border { width: on ? 2 : 1; color: on ? Theme.fg : modelData.fits ? Theme.s2 : Theme.mute }
-        z: drag.active ? 1 : 0
+        border { width: on ? 2 : 1; color: displaced ? Theme.red : on ? Theme.fg : modelData.fits ? Theme.s2 : Theme.mute }
+        opacity: displaced ? 0.45 : 1
+        z: drag.active ? 2 : 0
         readonly property real dx: drag.activeTranslation.x
         readonly property real dy: drag.activeTranslation.y
         transform: Translate { x: drag.active ? tile.dx : 0; y: drag.active ? tile.dy : 0 }
@@ -867,18 +947,24 @@ Item {
             }
             Lb { visible: tile.cell > 100; anchors.horizontalCenter: parent.horizontalCenter; text: tile.modelData.id; px: 10; color: tile.hot ? Theme.ink : Theme.grey }
         }
-        TapHandler { onTapped: pg.homeTap(tile.modelData.i) }
-        // drop -- after the signal: changing the list recreates the tiles, including this one
+        TapHandler { onTapped: pg.homeTap(tile.modelData.id) }
+        // drop -- after the signal: changing the list recreates the tiles, including this one.
+        // On the grid -- place with preview; on the off-grid strip -- park; outside -- remove
         DragHandler {
             id: drag
             target: null
+            onActiveTranslationChanged: {
+                if (!active) return;
+                const p = grid.mapFromItem(tile.parent, tile.x + tile.width / 2 + tile.dx, tile.y + tile.height / 2 + tile.dy);
+                pg.homeDrag(tile.modelData.id, p);
+            }
             onActiveChanged: {
                 if (active) {
-                    pg.homeCur = tile.modelData.i;
+                    pg.homeSel = tile.modelData.id;
                     return;
                 }
                 const p = grid.mapFromItem(tile.parent, tile.x + tile.width / 2 + tile.dx, tile.y + tile.height / 2 + tile.dy);
-                Qt.callLater(pg.homeLand, tile.modelData.i, p);
+                Qt.callLater(pg.homeDrop, tile.modelData.id, p);
             }
         }
     }

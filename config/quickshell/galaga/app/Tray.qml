@@ -19,6 +19,11 @@ Grid {
     property var widths: null
     property int cur: 0
     signal toggled(string key)
+    // opt-in drag-out (the home editor drags widgets onto the grid);
+    // points are in tray coordinates. Other trays never enable it
+    property bool draggable: false
+    signal dragMoved(string key, real x, real y)
+    signal dragEnded(string key, real x, real y)
 
     activeFocusOnTab: true
     Keys.onPressed: e => {
@@ -61,6 +66,21 @@ Grid {
                     onTapped: {
                         root.cur = it.index;
                         root.toggled(it.modelData);
+                    }
+                }
+                DragHandler {
+                    id: trayDrag
+                    enabled: root.draggable
+                    target: null
+                    onActiveTranslationChanged: {
+                        if (!active) return;
+                        const p = root.mapFromItem(it, it.width / 2 + activeTranslation.x, 39 + activeTranslation.y);
+                        root.dragMoved(it.modelData, p.x, p.y);
+                    }
+                    onActiveChanged: {
+                        if (active) { root.cur = it.index; return; }
+                        const p = root.mapFromItem(it, it.width / 2 + activeTranslation.x, 39 + activeTranslation.y);
+                        root.dragEnded(it.modelData, p.x, p.y);
                     }
                 }
             }

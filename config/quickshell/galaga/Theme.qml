@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.settings
 import "schemes.js" as Schemes
+import "bento.js" as Bento
 
 // galaga: black, white dots, one red. Palette, fonts, motion, state (theme, do-not-disturb) and the look of hypr/kitty -- all here
 Singleton {
@@ -338,6 +339,16 @@ Singleton {
 
     // bento widgets: id -> width in cells (3-column x 3-row grid, 220 each). Does not fit -- not shown
     readonly property var kinds: ({ weather: 1, calendar: 1, cpu: 1, ram: 1, gpu: 1, disk: 1, battery: 1, buds: 1, player: 2, system: 3, cat: 1, cava: 1 })
+    // 2D placement (bento.js): the editor and home read the same pack, so
+    // what settings shows is where home draws it. "" in the list is a hole
+    function packWidgets(ids) { return Bento.pack(ids, kinds); }
+    function shownWidgets(screenName) { return Bento.pack(scr(screenName, "widgets"), kinds).placed.map(c => c.id); }
+    function bentoPlace(ids, id, row, col) { return Bento.place(ids, kinds, id, row, col); }
+    function bentoAdd(ids, id) { return Bento.add(ids, kinds, id); }
+    function bentoRemove(ids, id) { return Bento.remove(ids, kinds, id); }
+    function bentoPark(ids, id) { return Bento.moveToOff(ids, kinds, id); }
+    function bentoStep(ids, id, dr, dc) { return Bento.moveStep(ids, kinds, id, dr, dc); }
+    function bentoSwap(ids, id) { return Bento.swapKind(ids, kinds, id, Object.keys(kinds)); }
     // deck sections
     readonly property var decks: ["clock", "weather", "perf", "net", "media", "min"]
     // bar tray
