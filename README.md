@@ -311,7 +311,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   with started/saved/failed notices and a cancelled region pick staying silent, and
   the headphone glyph on the bar and home sound icon when sound leaves through headphones,
   and the recording notices on the Hyprland recording keybinds, and the
-  floating toggle landing centred at a sane size.
+  floating toggle landing centred at a sane size, and keyboard
+  navigation over the Quick notifications with boosted card scrolling.
 - [**FM9447**](https://github.com/FM9447/glyph-rice): the screenshot crop fallback chain and release-to-capture.
 - [**yash-3933**](https://github.com/yash-3933): capture shortcuts that open the panel
   in screen, window or record mode.

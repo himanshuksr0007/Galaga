@@ -37,10 +37,74 @@ PanelWindow {
     }
     // open list: "wifi" | "bt" -- under the pills (Picker), "rec" -- under the tiles (Rec), "" -- nothing
     property string pick: ""
+    // notification keyboard selection: -1 until a nav key is pressed, so a
+    // hover-peek shows no highlight. The item is tracked alongside the
+    // index: a new arrival prepends and shifts every index, and the
+    // selection must stay on the card the user picked
+    property int noteSel: -1
+    property var noteSelItem: null
+    readonly property var noteModel: Notes.list.slice().reverse()
+    onNoteModelChanged: {
+        if (!open) return;
+        const i = noteSelItem ? noteModel.indexOf(noteSelItem) : -1;
+        if (i >= 0) noteSel = i;
+        else if (noteSel >= 0) setNoteSel(Math.min(noteSel, noteModel.length - 1));
+    }
+    function setNoteSel(i) {
+        noteSel = noteModel.length ? Math.max(0, Math.min(i, noteModel.length - 1)) : -1;
+        noteSelItem = noteSel >= 0 ? noteModel[noteSel] : null;
+    }
+    // a nav key pins the panel: it stops the peek auto-close and takes the
+    // keyboard. Peek itself never takes the keyboard -- keys only reach
+    // here when the panel was opened by Super+A / bar click (or the
+    // password row held it, and then the ask guard below blocks nav)
+    function pinNotes() { peeked = false; }
+    function ensureNoteVisible() {
+        if (noteSel < 0 || noteSel >= notes.count) return;
+        if (noteSel === 0) notes.positionViewAtBeginning();
+        else if (noteSel === notes.count - 1) notes.positionViewAtEnd();
+        else notes.positionViewAtIndex(noteSel, ListView.Contain);
+        // the list sits inside the body scroll: bring the card inside the
+        // panel viewport too, once the list has settled on it
+        Qt.callLater(() => {
+            const it = notes.itemAtIndex(root.noteSel);
+            if (!it) return;
+            const top = it.mapToItem(col, 0, 0).y;
+            if (top < bodyScroll.contentY) bodyScroll.contentY = Math.max(0, top);
+            else if (top + it.height > bodyScroll.contentY + bodyScroll.height)
+                bodyScroll.contentY = Math.max(0, Math.min(bodyScroll.contentHeight - bodyScroll.height, top + it.height - bodyScroll.height));
+        });
+    }
+    function moveNote(delta) {
+        if (!noteModel.length) { setNoteSel(-1); return; }
+        pinNotes();
+        setNoteSel(noteSel < 0 ? (delta >= 0 ? 0 : noteModel.length - 1) : noteSel + delta);
+        Qt.callLater(ensureNoteVisible);
+    }
+    function jumpNote(i) {
+        if (!noteModel.length) { setNoteSel(-1); return; }
+        pinNotes();
+        setNoteSel(i);
+        Qt.callLater(ensureNoteVisible);
+    }
+    function activateNote(i, pin) {
+        const it = noteModel[i];
+        if (!it) return;
+        if (pin) pinNotes();
+        const def = it.actions.find(a => a.identifier === "default");
+        if (def) def.invoke();
+        if (it.tracked) it.dismiss();
+    }
+    function dismissNote(i) {
+        const it = noteModel[i];
+        if (!it) return;
+        pinNotes();
+        if (it.tracked) it.dismiss();
+    }
     // Brightness then changes this very monitor (Sys.panelMon); on an external one a fresh DDC value is
     // asked for only once the open has settled, so the panel never waits on ddcutil (see Backlight)
     onPickChanged: if (pick !== "") bodyScroll.contentY = 0 // opening a list goes to its top; closing keeps the reader where they were
-    onOpenChanged: if (open) { entered = pointerHere; Sys.panelMon = Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) Sounds.play("pop"); } else { entered = false; pick = ""; bodyScroll.contentY = 0; }
+    onOpenChanged: if (open) { entered = pointerHere; noteSel = -1; noteSelItem = null; Sys.panelMon = Hyprland.focusedMonitor?.name ?? ""; Sys.pollAir(); if (Sys.panelBriExternal) Backlight.ddcRefreshSoon(); Sys.earRun([]); if (!peeked) { Sounds.play("pop"); panel.forceActiveFocus(); } } else { entered = false; pick = ""; noteSel = -1; noteSelItem = null; bodyScroll.contentY = 0; }
     // cursor 500 ms outside the panel and the Hot strip -- close. seen: Hyprland does not report the cursor to a fresh surface until the mouse moves --
     // until the first movement it is unknown where it is, and the panel waits (otherwise with a still cursor it would open and immediately close)
     Timer { interval: 500; running: root.open && root.peeked && root.entered && !keep.hovered && !edge.hovered && !root.dragging && !root.typing; onTriggered: root.close() }
@@ -94,7 +158,37 @@ PanelWindow {
                 color: Theme.s1
                 border { width: 1; color: Theme.s2 }
                 focus: true
-                Keys.onEscapePressed: root.close()
+                Keys.onPressed: e => {
+                    const ctrl = !!(e.modifiers & Qt.ControlModifier);
+                    const shift = !!(e.modifiers & Qt.ShiftModifier);
+                    const plain = !ctrl && !(e.modifiers & (Qt.AltModifier | Qt.MetaModifier));
+                    if (e.key === Qt.Key_Escape) {
+                        if (picker.ask) picker.ask = null; // password row first, panel stays
+                        else root.close();
+                        e.accepted = true;
+                        return;
+                    }
+                    // no nav while a list is open or the password row is up:
+                    // j/k/x belong to the picker and the password field then
+                    if (picker.ask || root.pick !== "") return;
+                    if (plain && (e.key === Qt.Key_Down || e.key === Qt.Key_J)) root.moveNote(1);
+                    else if (plain && (e.key === Qt.Key_Up || e.key === Qt.Key_K)) root.moveNote(-1);
+                    else if (e.key === Qt.Key_PageDown || (ctrl && e.key === Qt.Key_D)) root.moveNote(4);
+                    else if (e.key === Qt.Key_PageUp || (ctrl && e.key === Qt.Key_U)) root.moveNote(-4);
+                    else if (plain && (e.key === Qt.Key_Home || (e.key === Qt.Key_G && !shift))) root.jumpNote(0);
+                    else if (plain && (e.key === Qt.Key_End || (e.key === Qt.Key_G && shift))) root.jumpNote(root.noteModel.length - 1);
+                    else if (plain && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
+                        if (!root.noteModel.length) return;
+                        root.activateNote(root.noteSel >= 0 ? root.noteSel : 0, true);
+                    } else if (e.key === Qt.Key_Delete && (shift || ctrl)) {
+                        if (!root.noteModel.length) return;
+                        root.pinNotes(); Notes.clear();
+                    } else if (plain && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace || e.key === Qt.Key_X)) {
+                        if (!root.noteModel.length) return;
+                        root.dismissNote(root.noteSel >= 0 ? root.noteSel : 0);
+                    } else return;
+                    e.accepted = true;
+                }
                 MouseArea { anchors.fill: parent } // clicking the panel does not close it
 
                 Item {
@@ -330,7 +424,7 @@ PanelWindow {
                     Item {
                         width: parent.width
                         height: 20
-                        Lb { x: 6; text: `notifications · ${Notes.list.length}` }
+                        Lb { x: 6; text: root.noteSel >= 0 && Notes.list.length > 0 ? `notifications · ${root.noteSel + 1}/${Notes.list.length}` : `notifications · ${Notes.list.length}` }
                         Lb {
                             anchors.right: parent.right
                             rightPadding: 6
@@ -352,21 +446,56 @@ PanelWindow {
                         Behavior on shown { enabled: Rules.moving; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                         clip: true
                         spacing: 10
-                        model: Notes.list.slice().reverse()
+                        model: root.noteModel
                         boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 6000
+                        flickDeceleration: 1500
+
+                        // wheel over the cards scrolls the cards, boosted: Hyprland
+                        // scales the touchpad by scroll_factor (Rules.store.scroll),
+                        // so the boost divides it back out. At either end, or when
+                        // the cards fit, the wheel falls through to the body scroll
+                        MouseArea {
+                            anchors.fill: parent
+                            z: -1
+                            acceptedButtons: Qt.NoButton
+                            onWheel: e => {
+                                const maxY = Math.max(notes.originY, notes.originY + notes.contentHeight - notes.height);
+                                if (maxY <= notes.originY) { e.accepted = false; return; }
+                                const touch = e.phase !== Qt.NoScrollPhase;
+                                let dy = 0;
+                                if (touch && e.pixelDelta.y !== 0)
+                                    dy = e.pixelDelta.y * Math.min(6, Math.max(2.0, 1.4 / Math.max(0.1, Rules.store.scroll / 100)));
+                                else
+                                    dy = (e.angleDelta.y / 120) * (touch ? 180 : 140);
+                                if (dy === 0) { e.accepted = false; return; }
+                                const target = notes.contentY - dy;
+                                if ((target < notes.originY && notes.contentY <= notes.originY)
+                                    || (target > maxY && notes.contentY >= maxY)) { e.accepted = false; return; }
+                                notes.cancelFlick();
+                                notes.contentY = Math.max(notes.originY, Math.min(maxY, target));
+                                e.accepted = true;
+                            }
+                        }
 
                         delegate: Rectangle {
                             required property var modelData
+                            required property int index
                             readonly property var n: modelData
+                            readonly property bool sel: root.noteSel === index
                             // essential mode: the unpicked arrive muted -- grey card, and even a
                             // critical one keeps no red here (the red is the picked apps' emphasis)
                             readonly property bool muted: !Notes.essential(n)
                             width: notes.width
                             height: body.height + 32
                             radius: Theme.corner(26)
-                            color: Theme.s2
+                            color: sel ? Theme.s3 : Theme.s2
                             opacity: muted ? 0.45 : 1
-                            border { width: !muted && n.urgency === NotificationUrgency.Critical ? 1 : 0; color: Theme.red }
+                            border {
+                                width: sel ? (!muted && n.urgency === NotificationUrgency.Critical ? 2 : 1)
+                                           : (!muted && n.urgency === NotificationUrgency.Critical ? 1 : 0)
+                                color: !muted && n.urgency === NotificationUrgency.Critical ? Theme.red : Theme.fg
+                            }
 
                             Rectangle {
                                 x: 18
@@ -410,13 +539,8 @@ PanelWindow {
                             }
                             // click -- default action (if any) and dismiss. invoke() closes the notification itself, and with it
                             // this card -- then only through its own reference, and dismiss, only if still alive
-                            TapHandler {
-                                onTapped: {
-                                    const it = n;
-                                    it.actions.find(a => a.identifier === "default")?.invoke();
-                                    if (it.tracked) it.dismiss();
-                                }
-                            }
+                            TapHandler { onTapped: root.activateNote(index) }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
                         }
                     }
                 }
