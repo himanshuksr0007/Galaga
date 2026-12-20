@@ -315,7 +315,7 @@ ported here change by change; every ported commit names its author in a `Co-auth
   lock layout label ignoring virtual keyboards.
 - [**Isaqdn03**](https://github.com/Isaqdn03/glyph-rice): DDC deferred refresh and the
   `--skip-ddc-checks` calls, the cava NaN guard, auto game mode, the palette following into
-  tmux, Firefox (via pywalfox) and Vesktop, LocalSend, the home weather centring and section
+  tmux, Firefox (via pywalfox), Vesktop and Neovim, LocalSend, the home weather centring and section
   hides, the Claude Code session dots in the bar, the quick settings outputs list, the press-to-open launcher global, the lock keyboard-focus recovery after
   suspend/wake, the guard that keeps rice and the theme from replacing foreign symlinks, and
   the Quick panel living on the focused screen (hardened here for a screen
@@ -373,6 +373,14 @@ ported here change by change; every ported commit names its author in a `Co-auth
   notes panel the reminders were built on, the scan codes
   that keep letter hotkeys working in any layout, and following layout events
   by device so virtual injectors are ignored.
+
+Neovim follows the palette if you ask it to: the installer links
+`config/nvim/colors/galaga.lua` to `~/.config/nvim/colors/galaga.lua` (a file
+of your own there is never replaced), and `:colorscheme galaga` in your own
+config opts in. It reads the palette the shell writes on every colour change
+and reloads live; mono keeps syntax in greys by weight, a palette colours it
+from its terminal colours, and there is no background, so the terminal shows
+through. Without the opt-in, the palette file and its signal are inert.
 
 The bar's Claude Code dots need hooks in `~/.claude/settings.json` pointing at
 `~/.config/quickshell/galaga/services/sessions.py` (merge into any hooks you already

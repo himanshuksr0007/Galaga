@@ -173,6 +173,7 @@ declare -A EXTRA=(
     [pywalfox]="python-pywalfox"                                         # Firefox follows the palette (with the Pywalfox add-on)
     [warp]="cloudflare-warp-bin"                                         # Cloudflare WARP: warp-svc daemon, warp-cli, warp-taskbar tray
     [overskride]="overskride-bin"                                        # a full Bluetooth manager next to the shell's quick panel
+    [neovim]="neovim"                                                    # editor; the galaga colorscheme is linked either way and stays opt-in (:colorscheme galaga)
     [default-apps]="gtk3"                                                # gtk-launch fallback for settings -> apps picks (python-gobject is already core; without gtk3 the helper still launches)
 )
 
@@ -203,6 +204,7 @@ LINKS=(
     "config/fonts                               .local/share/fonts/galaga"
     "config/desktop/galaga-settings.desktop     .local/share/applications/galaga-settings.desktop"
     "config/desktop/galaga-taskmgr.desktop      .local/share/applications/galaga-taskmgr.desktop"
+    "config/nvim/colors/galaga.lua             .config/nvim/colors/galaga.lua"
 )
 
 say() { printf '\e[38;2;215;25;33m●\e[0m %s\n' "$*"; }
@@ -651,6 +653,13 @@ links() {
         read -r src dst <<<"$l"
         src="$DOTS/$src" dst="$HOME/$dst"
         [ "$(readlink "$dst")" = "$src" ] && continue
+        # the Neovim colorscheme is opt-in and lives in the user's own editor
+        # config: a file or foreign symlink there is theirs, never replaced
+        # or backed up away -- the link is simply not made
+        if [ "$dst" = "$HOME/.config/nvim/colors/galaga.lua" ] && { [ -e "$dst" ] || [ -L "$dst" ]; }; then
+            note "your $dst stays -- the galaga colorscheme is not linked over it"
+            continue
+        fi
         if [ "$DRY" = 1 ]; then
             if [ -e "$dst" ] || [ -L "$dst" ]; then note "would move $dst to the backup and link $src there"
             else note "would link $dst -> $src"; fi

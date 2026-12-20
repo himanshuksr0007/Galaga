@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.settings
 import "schemes.js" as Schemes
 import "bento.js" as Bento
+import "nvim.js" as Nvim
 
 // galaga: black, white dots, one red. Palette, fonts, motion, state (theme, do-not-disturb) and the look of hypr/kitty -- all here
 Singleton {
@@ -443,6 +444,7 @@ if [ $# -gt 0 ]; then for d in gtk-3.0 gtk-4.0; do ln -sfn "$t/window-buttons" "
         tmux();
         fox();
         vesk(p);
+        nvim();
     }
 
     // tmux follows the palette too (Isaqdn03's idea, AMM021's form): theme.conf carries the whole status
@@ -491,5 +493,23 @@ mkdir -p "$1" && printf '%s\\n' "$2" > "$1/colors.json.tmp" && mv -f "$1/colors.
 d=$HOME/.config/vesktop/themes
 mkdir -p "$d" && { cat "$1" && printf '%s' "$2"; } > "$d/.rice.tmp" && mv -f "$d/.rice.tmp" "$d/rice.theme.css"`,
             "sh", Quickshell.shellPath("term/vesktop.css"), css]);
+    }
+
+    // Neovim follows the palette too (Isaqdn03): nvim.json beside kitty.conf
+    // in ~/.config/demonshot, read by config/nvim/colors/galaga.lua, which
+    // reloads on SIGUSR1 -- an nvim without the scheme ignores the signal,
+    // and the scheme itself is opt-in (:colorscheme galaga), so the editor
+    // is unchanged until asked. Mono (the nothing palette) keeps syntax in
+    // greys by weight; a real palette colours it from its ansi set. No
+    // background in the scheme: kitty's shows through.
+    FileView { id: nvimPal; path: Quickshell.env("HOME") + "/.config/demonshot/nvim.json"; blockWrites: true; printErrors: false }
+    function nvim() {
+        const h = c => "#" + hex(c);
+        nvimPal.setText(JSON.stringify(Nvim.palette({
+            mono: Nvim.isMono(st.paint, tones.length), light,
+            bg: h(bg), s1: h(s1), s2: h(s2), s3: h(s3), mute: h(mute), grey: h(grey),
+            fg: h(fg), ink: h(ink), accent: h(accent), red: h(red), ansi: pal.ansi.map(h)
+        }), null, 2) + "\n");
+        Quickshell.execDetached(["pkill", "-USR1", "-x", "nvim"]);
     }
 }
