@@ -27,6 +27,7 @@ PanelWindow {
     signal powerClicked
     signal clockClicked(var origin)
     signal powerCardClicked(Item anchor)
+    signal musicClicked(Item anchor)
 
     readonly property bool vert: Theme.state.barAt !== "top" // everything but top (and unknown) -- at the left
     anchors { left: true; right: !vert; top: true; bottom: vert }
@@ -262,6 +263,7 @@ PanelWindow {
                         sourceComponent: reserved ? modeGap : root.parts[modelData] ?? null
                         visible: !!sourceComponent && (modelData !== "battery" || root.bat.isLaptopBattery) && (modelData !== "focus" || Theme.state.featFocus)
                             && (modelData !== "agents" || Sessions.list.length > 0)
+                            && (modelData !== "music" || !!Media.player)
                         // the glyphs are small and the tray's spacing leaves 20 px of dead
                         // space between them: the hit area grows 10 px into the gap on
                         // every side, so neighbouring areas meet at the gap's middle and
@@ -283,6 +285,7 @@ PanelWindow {
                                 case "bluetooth": root.btClicked(root.popoverOrigin(part)); break;
                                 case "wifi": root.wifiClicked(root.popoverOrigin(part)); break;
                                 case "agents": Sessions.ack(); break;
+                                case "music": root.musicClicked(part); break;
                                 default: root.trayClicked();
                                 }
                             }
@@ -293,7 +296,7 @@ PanelWindow {
         }
     }
 
-    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC })
+    readonly property var parts: ({ wifi: wifiC, bluetooth: btC, sound: soundC, notes: notesC, focus: focusC, battery: batC, power: powerC, cat: catC, trayApps: trayAppsC, agents: agentsC, music: musicC })
     Component {
         id: trayAppsC
         Icon {
@@ -449,6 +452,32 @@ PanelWindow {
             MouseArea { anchors.fill: parent; anchors.margins: -10; onClicked: root.powerClicked() }
         }
     }
+    // music: the ring (components/MusicRing) -- palette only, not in the
+    // default tray; hidden with no player. Click -- the shared player card
+    // with the pacman progress row; wheel -- volume, like the sound glyph
+    Component {
+        id: musicC
+        MusicRing {
+            Notch { onNotch: d => Sys.setVol(Sys.vol + d * 0.05) }
+        }
+    }
+    property bool musOpen: false
+    property point musAt
+    // position demand for the shell's aggregation: the ring in a visible
+    // bar, or the open card, with a player that reports a length
+    readonly property bool musicWanted: (visible && Theme.state.bar.includes("music") || musOpen)
+        && (Media.player?.lengthSupported ?? false) && Media.player.length > 0
+    function toggleMusic(item) {
+        if (musOpen) { musOpen = false; return; }
+        musAt = item.mapToItem(pill, item.width, item.height);
+        musOpen = true;
+        Sounds.play("pop");
+    }
+    Connections {
+        target: Media
+        function onPlayerChanged() { if (!Media.player) root.musOpen = false; }
+    }
+
     // focus: a ring that drains as the timer runs, the remaining time under it in Doto;
     // hover or tap -- the timer card below. The timer itself is the Focus singleton
     // (session-scoped: a shell restart resets it -- Focus.qml says so too)
@@ -737,6 +766,43 @@ PanelWindow {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // the music card: the battery card's anchoring, the shared player
+    // inside. Outside click closes it (focus grab); the shell closes it
+    // when quick settings or a status menu opens, and vice versa
+    PopoverMotion { id: musMotion; opened: root.musOpen }
+    PanelWindow {
+        id: mpop
+        screen: root.screen
+        visible: root.musOpen || musMotion.progress > 0
+        anchors { left: true; right: true; top: true; bottom: true }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "galaga-bar-music"
+        WlrLayershell.keyboardFocus: root.musOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        color: "transparent"
+        mask: Region { item: root.musOpen ? mcard : null }
+        HyprlandFocusGrab {
+            windows: [mpop, root]
+            active: root.musOpen && mpop.visible
+            onCleared: if (root.musOpen) root.musOpen = false
+        }
+        Stage {
+            PopoverCard {
+                id: mcard
+                motion: musMotion
+                unit: Theme.s
+                x: root.vert ? 92 : Math.max(14, Math.min(parent.width - width - 14, pill.x + root.musAt.x - width))
+                y: root.vert ? Math.max(14, Math.min(parent.height - height - 14, pill.y + root.musAt.y - height)) : 88
+                width: Math.min(520, parent.width - (root.vert ? 106 : 28))
+                height: 210
+                transform: Translate { x: root.vert ? -16 * (1 - musMotion.progress) : 0 }
+                focus: true
+                Keys.onEscapePressed: root.musOpen = false
+                MusicCard { anchors.fill: parent; pac: true; active: root.musOpen; artSize: 150 }
             }
         }
     }

@@ -338,6 +338,10 @@ ported here change by change; every ported commit names its author in a `Co-auth
   with a timed revert. The rest of that commit (a personal vpn wrapper and
   local tweaks) was not taken.
 - [**yasakei**](https://github.com/yasakei/glyph-rice): window blur restoration after a reload or a blur toggle.
+- [**GloomyGuava**](https://github.com/GloomyGuava/glyph-rice): the bar
+  music piece — a progress ring in the tray (palette only, hidden with no
+  player) opening the shared player card with its pacman progress row;
+  reworked here so home and the bar draw one card, not two copies.
 - [**malievo**](https://github.com/malievo/glyph-rice): night light through
   hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented
   in-shell from the weather service's sunrise and sunset, since the source

@@ -75,7 +75,12 @@ ShellRoot {
             activePowerBar.powOpen = false;
         }
     }
+    function closeMusic(except) {
+        for (const s of Array.from(screenSurfaces.instances))
+            if (s.barObj !== except) s.barObj.musOpen = false;
+    }
     function toggleStatus(menu, bar, origin) {
+        shell.closeMusic(null);
         const switching = statusOpen(menu);
         closeStatus(menu, switching ? 180 : 0);
         closeTray();
@@ -89,6 +94,7 @@ ShellRoot {
         menu.toggle();
     }
     function toggleBarPower(bar, anchor) {
+        shell.closeMusic(null);
         const switching = statusOpen(bar);
         closeStatus(bar, switching ? 180 : 0);
         closeTray();
@@ -121,6 +127,7 @@ ShellRoot {
         trayBar = null;
     }
     function toggleTray(bar, anchor) {
+        shell.closeMusic(null);
         if (trayOpen && trayAnchor === anchor) return closeTray();
         quick.close();
         closeStatus(null, 0);
@@ -142,7 +149,7 @@ ShellRoot {
     }
     Connections {
         target: quick
-        function onOpenChanged() { if (quick.open) { shell.closeTray(); shell.closeStatus(null, 0); } }
+        function onOpenChanged() { if (quick.open) { shell.closeTray(); shell.closeStatus(null, 0); shell.closeMusic(null); } }
     }
     Connections {
         target: Theme.state
@@ -302,7 +309,7 @@ ShellRoot {
     Binding { target: SysStats; property: "frequencyWanted"; value: shell.taskPerformanceOpen || deck.performanceOpen }
     Binding { target: SysStats; property: "processesWanted"; value: deck.performanceOpen }
     Binding { target: SysStats; property: "uptimeWanted"; value: shell.taskPerformanceOpen }
-    Binding { target: Media; property: "positionWanted"; value: deck.positionWanted || Array.from(screenSurfaces.instances).some(surface => surface.homePositionWanted) }
+    Binding { target: Media; property: "positionWanted"; value: deck.positionWanted || Array.from(screenSurfaces.instances).some(surface => surface.homePositionWanted || surface.barMusicWanted) }
     Binding { target: SysStats; property: "cat"; value: !Theme.perfLite && Theme.state.bar.includes("cat") && Quickshell.screens.some(screen => Theme.scr(screen.name, "bar")) }
 
     Variants {
@@ -316,6 +323,8 @@ ShellRoot {
             // window: visible from its own screen is a loop (the window is recreated, screen changes)
             readonly property bool homeStatsWanted: screenHome.statsWanted
             readonly property bool homePositionWanted: screenHome.positionWanted
+            readonly property bool barMusicWanted: screenBar.musicWanted
+            readonly property var barObj: screenBar
             Home { id: screenHome; screen: s.modelData; visible: Theme.scr(s.modelData.name, "home") }
             Hot { screen: s.modelData; onTriggered: { if (!quick.open) quick.screen = s.modelData; quick.peek(); } }
             Bar {
@@ -324,6 +333,7 @@ ShellRoot {
                 visible: Theme.scr(s.modelData.name, "bar")
                 onVisibleChanged: if (!visible) {
                     screenBar.powOpen = false;
+                    screenBar.musOpen = false;
                     if (shell.trayBar === screenBar) shell.clearTray();
                 }
                 onTrayAppsClicked: anchor => shell.toggleTray(screenBar, anchor)
@@ -333,6 +343,7 @@ ShellRoot {
                 onBtClicked: origin => shell.toggleStatus(btMenu, screenBar, origin)
                 onWifiClicked: origin => shell.toggleStatus(wifiMenu, screenBar, origin)
                 onPowerCardClicked: anchor => shell.toggleBarPower(screenBar, anchor)
+                onMusicClicked: anchor => { shell.closeStatus(null, 0); shell.closeTray(); quick.close(); shell.closeMusic(screenBar); screenBar.toggleMusic(anchor); }
                 onPowerClicked: { shell.closeStatus(null, 0); shell.closeTray(); shell.togglePower(); }
                 onClockClicked: origin => {
                     shell.closeStatus(null, 0);

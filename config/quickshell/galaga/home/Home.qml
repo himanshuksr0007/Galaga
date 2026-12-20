@@ -225,48 +225,13 @@ PanelWindow {
             }
         }
 
-        // player: cover as dots spins while playing
+        // player: the shared card (components/MusicCard); home pauses
+        // under apps, so the spin only runs on an empty workspace
         Component {
             id: playerW
             W {
                 span: 2
-                Item {
-                    id: art
-                    x: 28
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 164
-                    height: 164
-                    property real turn: 0
-                    Timer { running: root.home && Media.playing && !Theme.perfLite; interval: 33; repeat: true; onTriggered: art.turn = (art.turn + 360 / 14 / 30) % 360 }
-                    Art { anchors.fill: parent; rotation: art.turn; url: root.player?.trackArtUrl ?? ""; step: 6 }
-                }
-                Column {
-                    anchors { left: art.right; leftMargin: 26; right: parent.right; rightMargin: 28; verticalCenter: parent.verticalCenter }
-                    Lb { text: `now playing · ${root.player?.identity ?? "silence"}`; width: parent.width; elide: Text.ElideRight }
-                    Text {
-                        width: parent.width
-                        topPadding: 10
-                        maximumLineCount: 1
-                        elide: Text.ElideRight
-                        text: Media.title || "Nothing on"
-                        textFormat: Text.PlainText
-                        font { family: Theme.ui; pixelSize: 26; weight: Font.DemiBold }
-                        color: Theme.fg
-                    }
-                    Text {
-                        width: parent.width
-                        maximumLineCount: 1
-                        elide: Text.ElideRight
-                        text: Media.artist
-                        textFormat: Text.PlainText
-                        font { family: Theme.ui; pixelSize: 15 }
-                        color: Theme.grey
-                    }
-                    Item { width: 1; height: 18 }
-                    Seg { width: parent.width; height: 6; n: 24; f: root.player?.lengthSupported && root.player.length > 0 ? Media.position / root.player.length : 0 } // firefox does not send length
-                    Item { width: 1; height: 16 }
-                    Controls { size: 22; play: 52 }
-                }
+                MusicCard { anchors.fill: parent; active: root.home }
             }
         }
 
