@@ -284,6 +284,9 @@ Singleton {
             property var wsNames: ({})         // desktop id (as string) -> name; missing -- just the number
             property var wsWalls: ({})         // desktop id (as string) -> wallpaper path; missing/"" -- the global wall above
             property bool featLiveText: false
+            property bool featNotes: false   // quick notes + reminders (note/); off -- no bind, no reminder timer, deadlines dormant
+            property var noteReminders: ({}) // note filename -> reminder deadline, epoch ms (note/NoteReminders)
+            property string noteDir: ""      // the notes folder, resolved once and cached
             property bool featMirror: true   // webcam mirror (mirror/Mirror); on, but the surface is closed until toggled -- the camera opens only then
             property var mirrorPrefs: ({})   // mirror framing/flip/size/place/camera, written on close
             property bool featDev: false     // git piece + launcher dev mode (services/Dev); off -- no repo scan, no focus probing

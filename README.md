@@ -297,7 +297,9 @@ ported here change by change; every ported commit names its author in a `Co-auth
   a critical notification is never dropped, even from an app set to off,
   and his co-authored half of the webcam mirror below,
   and the true 2D bento grid — drag preview with smart placement in
-  desktop & deck, the same pack home draws, old widget lists untouched.
+  desktop & deck, the same pack home draws, old widget lists untouched,
+  and quick notes with per-note reminders — off by default, on
+  Super+Shift+N here so the terminal keeps Super+T.
 - [**AMM021**](https://github.com/AMM021/rice_nothing): the lock screen's
   power menu, the first-login welcome card and its wallpapers, the guided installer
   (dry run, `--update`, `--report`, `--uninstall`, `--fix-plasma`), drive automount, the kernel-restart
@@ -361,7 +363,8 @@ ported here change by change; every ported commit names its author in a `Co-auth
   hyprsunset's IPC with an off/on/auto mode — the solar half reimplemented
   in-shell from the weather service's sunrise and sunset, since the source
   fork's external schedule service is not in its repo, and the workspace app
-  icons in the bar (off by default, dimmed on inactive desks), the scan codes
+  icons in the bar (off by default, dimmed on inactive desks), the quick
+  notes panel the reminders were built on, the scan codes
   that keep letter hotkeys working in any layout, and following layout events
   by device so virtual injectors are ignored.
 

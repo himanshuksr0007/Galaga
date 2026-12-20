@@ -22,6 +22,7 @@ import "inspect"
 import "launcher"
 import "meter"
 import "mirror"
+import "note"
 import "power"
 import "quick"
 import "settings"
@@ -251,6 +252,28 @@ ShellRoot {
         Component.onCompleted: open()
         onDismissed: shell.bindsOpen = false
     } }
+    // quick notes: the panel lazy-loads and unloads once closed and
+    // flushed; reminders are the resident NoteReminders service, started
+    // here so a deadline survives the panel (and the shell) -- its timer
+    // runs only while one is pending and the feature is on
+    readonly property bool noteRemindersOn: NoteReminders.on
+    property bool noteOpen: false
+    LazyLoader { id: noteL
+        active: Theme.state.featNotes && shell.noteOpen
+        Note {
+            Component.onCompleted: open()
+            onDismissed: shell.noteOpen = false
+        }
+    }
+    function toggleNote() {
+        if (!Theme.state.featNotes) return;
+        if (shell.noteOpen && noteL.item) noteL.item.close();
+        else shell.noteOpen = true;
+    }
+    Connections {
+        target: Theme.state
+        function onFeatNotesChanged() { if (!Theme.state.featNotes) shell.noteOpen = false; }
+    }
     property bool clipOpen: false
     LazyLoader { id: clipL; active: shell.clipOpen; Clip {
         Component.onCompleted: open()
@@ -534,6 +557,7 @@ ShellRoot {
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: shell.toggleCharms() }
     Shortcut { name: "wall"; description: "wallpapers"; onPressed: shell.wallsOpen && wallsL.item ? wallsL.item.toggle() : (shell.wallsOpen = true) }
     Shortcut { name: "keyboardLocks"; description: "refresh Caps Lock and Num Lock"; onReleased: Sys.refreshKeyboard() }
+    Shortcut { name: "note"; description: "quick notes"; onPressed: shell.toggleNote() }
     Shortcut { name: "mirror"; description: "webcam mirror"; onPressed: shell.toggleMirror() }
     Shortcut { name: "game"; description: "game mode"; onPressed: Rules.store.game = !Rules.store.game }
 

@@ -126,4 +126,5 @@ return {
     kbRestoreLock              = "SUPER + ALT + L",
     kbBinds                    = "SUPER + Slash", -- keybinds list (shell:binds)
     kbMirror                   = "SUPER + CTRL + M", -- webcam mirror (shell:mirror)
+    kbQuickNote                = "SUPER + SHIFT + N", -- quick notes (shell:note); Super+T stays the terminal
 }

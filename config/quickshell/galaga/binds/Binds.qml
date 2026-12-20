@@ -39,6 +39,7 @@ PanelWindow {
         { cat: "shell", keys: ["SUPER", "SHIFT", "ALT", "R"], desc: "Record a region / stop" },
         { cat: "shell", keys: ["SUPER", "SHIFT", "T"], desc: "Live text (settings, features)" },
         { cat: "shell", keys: ["SUPER", "CTRL", "M"], desc: "Webcam mirror" },
+        { cat: "shell", keys: ["SUPER", "SHIFT", "N"], desc: "Quick notes (settings, features)" },
         { cat: "shell", keys: ["SUPER", "SHIFT", "C"], desc: "Colour picker" },
         { cat: "shell", keys: ["SUPER", "CTRL", "S"], desc: "Share clipboard (LocalSend)" },
         { cat: "shell", keys: ["CTRL", "SHIFT", "ALT", "V"], desc: "Type the last copied text" },

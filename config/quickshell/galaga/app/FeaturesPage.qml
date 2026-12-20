@@ -131,6 +131,7 @@ Item {
                 SetCard {
                     SetToggle { label: "live text · super+shift+t"; on: Theme.state.featLiveText; onFlip: want => Theme.state.featLiveText = want }
                     SetToggle { label: "webcam mirror · super+ctrl+m"; on: Theme.state.featMirror; onFlip: want => Theme.state.featMirror = want }
+                    SetToggle { label: "quick notes · super+shift+n"; on: Theme.state.featNotes; onFlip: want => Theme.state.featNotes = want }
                     SetToggle { label: "shot text + qr"; on: Theme.state.featShot; onFlip: want => Theme.state.featShot = want }
                     SetToggle { label: "auto game mode"; on: Theme.state.featGameAuto; onFlip: want => Theme.state.featGameAuto = want }
                     SetToggle {
