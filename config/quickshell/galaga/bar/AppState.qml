@@ -39,10 +39,13 @@ Item {
         return new RegExp("^" + c + "$", "i");
     }
 
-    // most recently focused window first
+    // most recently focused window first, minimised last: a visible window
+    // is the one open() focuses; the parked one is only picked when it is
+    // all the app has, and then open() restores it
     readonly property var win: Hyprland.toplevels.values
         .filter(t => app.match.test(t.lastIpcObject?.class ?? ""))
-        .sort((a, b) => (a.lastIpcObject?.focusHistoryID ?? 999) - (b.lastIpcObject?.focusHistoryID ?? 999))[0] ?? null
+        .sort((a, b) => ((a.workspace?.name === "special:minimized") - (b.workspace?.name === "special:minimized"))
+            || ((a.lastIpcObject?.focusHistoryID ?? 999) - (b.lastIpcObject?.focusHistoryID ?? 999)))[0] ?? null
     readonly property bool installed: !!entry || !!win
     readonly property bool shown: {
         const w = app.win?.lastIpcObject?.workspace;
@@ -74,6 +77,16 @@ Item {
 
     function open() {
         if (!win) { if (entry) entry.execute(); return; }
+        // a minimised window restores, it does not surface: focusing it
+        // would show special:minimized itself. Same restore as the deck's
+        // minimised section -- genie first refusal, else the plain move
+        // onto the workspace being looked at
+        if (win.workspace?.name === "special:minimized") {
+            const ws = Hyprland.focusedWorkspace;
+            if (ws && !(Theme.state.featGenieBack && GenieLink.handler && GenieLink.handler(win.address, ws.id)))
+                Hyprland.dispatch(`hl.dsp.window.move({ window = "address:0x${win.address}", workspace = "${ws.id}", follow = true })`);
+            return;
+        }
         Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${win.address}" })`);
     }
     function quit() {

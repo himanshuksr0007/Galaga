@@ -61,7 +61,11 @@ PanelWindow {
         name: i.tooltipTitle || i.title || i.id, src: i.icon, extra: i.id.toLowerCase(), tray: i,
         keep: i.onlyMenu, run: () => i.onlyMenu || i.activate()
     }))
-    readonly property var wins: !visible || mode !== 2 ? [] : Hyprland.toplevels.values.map(t => {
+    // minimised windows are not listed: they live in the deck's minimised
+    // section, and focusing one from here would surface special:minimized
+    // itself instead of restoring the window
+    readonly property var wins: !visible || mode !== 2 ? [] : Hyprland.toplevels.values
+        .filter(t => t.workspace?.name !== "special:minimized").map(t => {
         const cls = t.lastIpcObject?.class ?? "";
         return { name: t.title, src: icon(DesktopEntries.heuristicLookup(cls)?.icon), extra: cls.toLowerCase(),
                  run: () => { focusT.addr = t.address; focusT.restart(); } };

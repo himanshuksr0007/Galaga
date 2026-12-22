@@ -51,7 +51,11 @@ PanelWindow {
     // the focused workspace's windows, in the model's order (stacking, roughly).
     // Built only while shown: ungated, the map (an icon lookup per window) rebuilt
     // on every title or geometry change on the workspace, closed or not
-    readonly property var wins: !shown ? [] : (Hyprland.focusedWorkspace?.toplevels.values ?? []).map(t => {
+    // minimised windows never appear: parked on special:minimized, outside
+    // the focused workspace -- the filter keeps that true even if the
+    // special workspace itself somehow holds focus
+    readonly property var wins: !shown ? [] : (Hyprland.focusedWorkspace?.toplevels.values ?? [])
+        .filter(t => t.workspace?.name !== "special:minimized").map(t => {
         const o = t.lastIpcObject ?? {};
         const cls = o.class ?? "";
         const entry = DesktopEntries.heuristicLookup(cls);

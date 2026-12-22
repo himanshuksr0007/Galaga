@@ -48,7 +48,11 @@ PanelWindow {
     // the focused workspace's windows, most recently focused first. Built only
     // while shown: ungated, the map and its focus-history sort rebuilt on every
     // focus switch and title change, all day, for a strip that lives for seconds
-    readonly property var wins: !shown ? [] : (Hyprland.focusedWorkspace?.toplevels.values ?? []).map(t => {
+    // minimised windows never cycle: they are parked on special:minimized,
+    // outside the focused workspace -- the filter keeps that true even if
+    // the special workspace itself somehow holds focus
+    readonly property var wins: !shown ? [] : (Hyprland.focusedWorkspace?.toplevels.values ?? [])
+        .filter(t => t.workspace?.name !== "special:minimized").map(t => {
         const o = t.lastIpcObject ?? {};
         const cls = o.class ?? "";
         const entry = DesktopEntries.heuristicLookup(cls);
