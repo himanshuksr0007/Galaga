@@ -170,6 +170,12 @@ git clone https://github.com/himanshuksr0007/Galaga ~/.local/share/galaga
 Something broken? `install.sh --report` prints system, network and lock details for a
 bug report — no passwords or network names, safe to paste.
 
+The title-bar and drag plugins (hyprbars, hyprdrag) are built by hyprpm against
+your Hyprland, so an upgrade can stale them. At login a guard checks them; only
+if they are actually broken does it open a terminal — "Auto updating plugins to
+avoid issues" — that asks for your password and rebuilds them. A healthy login
+never sees it, and skipping it just leaves title bars off until you fix them.
+
 <div align="center"><img src="assets/divider.svg" width="720" alt=""></div>
 
 <h2 align="center">Features, briefly</h2>

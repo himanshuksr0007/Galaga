@@ -15,7 +15,20 @@ hl.on("hyprland.start", function()
     -- an unconditional pass announced the plugin load on screen and re-ran
     -- the whole config again for nothing. First, so even the fallback lands
     -- before anything visual.
-    hl.exec_cmd("sh -c 'l=$(hyprctl plugin list); echo \"$l\" | grep -qi hyprbars && echo \"$l\" | grep -qi hyprdrag || { hyprpm reload -n; hyprctl reload; }'")
+    -- The guard runs that same pass, then goes further: a Hyprland upgrade
+    -- stales the .so files and hyprpm can lose a repository registration
+    -- (after which update silently skips the plugin), neither of which a
+    -- reload fixes. When the plugins are still broken after the reload
+    -- pass, it opens a terminal -- "Auto updating plugins to avoid
+    -- issues" -- that asks for the password and repairs them, at most once
+    -- a session. Healthy boot: it exits silently. Async, so the password
+    -- prompt never blocks the login. A nested session shares the outer
+    -- plugins, so it keeps the plain reload pass and never prompts
+    if vars.nested then
+        hl.exec_cmd("sh -c 'l=$(hyprctl plugin list); echo \"$l\" | grep -qi hyprbars && echo \"$l\" | grep -qi hyprdrag || { hyprpm reload -n; hyprctl reload; }'")
+    else
+        hl.exec_cmd("bash " .. os.getenv("HOME") .. "/.config/hypr/scripts/plugin-guard.sh --startup")
+    end
 
     -- Shell: whichever one is selected in rice
     hl.exec_cmd(vars.rice .. " start")
