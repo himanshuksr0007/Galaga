@@ -290,6 +290,8 @@ Fonts: Doto, Space Grotesk, Space Mono, JetBrains Mono Nerd Font.
 - [**Doto**](https://github.com/oliverlalan/Doto): the dot matrix font.
 - [**Gadgetbridge**](https://codeberg.org/Freeyourgadget/Gadgetbridge): the earbuds protocol in `galaga/ear`.
 - [**Caelestia**](https://github.com/caelestia-dots/shell): the shell I used before; the deck and hardware detection follow it.
+- [**ReDrag**](https://windhawk.net/mods/windows-animations): the windows-animations mod on Windhawk;
+  the Genie and Circle Shatter designs are inspired by it.
 
 <div align="center"><img src="assets/divider-matrix.svg" width="720" alt=""></div>
 
