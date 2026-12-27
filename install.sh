@@ -632,6 +632,7 @@ services() {
         run sudo systemctl enable power-profiles-daemon
     fi
     systemctl is-enabled -q display-manager.service 2>/dev/null || run sudo systemctl enable sddm
+    keyring_pam # the login manager above (sddm by default) unlocks the keyring at login
     # Cloudflare WARP (the warp extra): warp-cli and the tray applet are front-ends for the
     # warp-svc daemon -- enable and start it, or the client has nothing to talk to
     [[ " ${WITH//,/ } " == *" warp "* ]] && run sudo systemctl enable --now warp-svc
@@ -944,7 +945,14 @@ update() { # step 1: the new code. Bash reads a script as it runs, so step 2 sta
 
 update_rest() { # step 2: whatever the new version needs. Asks for a password only if something needs it
     local old=$1 missing aur_missing
-    if [ "$old" = "$(git -C "$DOTS" rev-parse HEAD)" ]; then say "already up to date."; return 0; fi
+    if [ "$old" = "$(git -C "$DOTS" rev-parse HEAD)" ]; then
+        # up to date is not the same as migrated: a reset --hard to the
+        # newest commit lands here with system wiring (keyring PAM) never
+        # applied, because the version never changed under --update
+        if keyring_pam_missing; then sudo_once; keyring_pam; fi
+        say "already up to date."
+        return 0
+    fi
     git -C "$DOTS" log --format='  · %s' "$old..HEAD" | cut -c1-100
     # pacman -T lists what isn't installed, and needs no password
     missing=$(pacman -T "${PACMAN[@]}" || true)
@@ -956,7 +964,10 @@ update_rest() { # step 2: whatever the new version needs. Asks for a password on
     if [ "$dm" = greetd ] && git -C "$DOTS" diff --name-only "$old" HEAD | grep -qE "$watch"; then greeter_changed=1; fi
     local hook_missing=""
     [ -e /etc/pacman.d/hooks/galaga.hook ] || hook_missing=1
-    if [ -n "$missing$aur_missing$greeter_changed$hook_missing" ]; then sudo_once; fi
+    local keyring_missing=""
+    keyring_pam_missing && keyring_missing=1
+    if [ -n "$missing$aur_missing$greeter_changed$hook_missing$keyring_missing" ]; then sudo_once; fi
+    [ -z "$keyring_missing" ] || keyring_pam
     [ -n "$hook_missing" ] && pacman_hook
     # shellcheck disable=SC2086 # one package per word
     [ -z "$missing" ] || run sudo pacman -S --needed --noconfirm $missing
@@ -1002,6 +1013,20 @@ report() { # safe to paste: nothing here names a network, a device or a password
     done
     printf '\n== network log, this boot (names removed)\n'
     journalctl -b -u NetworkManager --no-pager -o cat 2>/dev/null | grep -E 'no secrets|no-secrets|failed|secrets|-> failed' | sed -E "s/(connection|point|profile) '[^']*'/\1 '…'/g; s/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/MAC/g" | tail -8 | cut -c1-110
+    printf '\n== keyring\n'
+    # names and wiring only, never contents: which collections exist, which
+    # one is default (PAM unlocks the login keyring; a separate default
+    # collection is the usual reason the unlock dialog survives PAM), and
+    # whether the active login manager's PAM carries the module
+    printf 'daemon: %s process(es) for this user\n' "$(pgrep -u "$UID" -fc gnome-keyring-daemon || true)"
+    ls "$HOME/.local/share/keyrings" 2>/dev/null | sed 's/^/collection file: /'
+    [ -f "$HOME/.local/share/keyrings/default" ] && printf 'default collection: %s\n' "$(cat "$HOME/.local/share/keyrings/default")"
+    if [ -n "$dm" ] && [ -f "/etc/pam.d/$dm" ]; then
+        printf 'pam %s: auth=%s session=%s\n' "$dm" \
+            "$(keyring_pam_entry "/etc/pam.d/$dm" auth && echo yes || echo no)" \
+            "$(keyring_pam_entry "/etc/pam.d/$dm" session && echo yes || echo no)"
+    fi
+    printf 'pam passwd: password=%s\n' "$(keyring_pam_entry /etc/pam.d/passwd password && echo yes || echo no)"
     printf '\n== lock\n'
     printf 'lock running: %s\n' "$(pgrep -fc '^qs .*/lock[.]qml' || true)"
     journalctl -b --no-pager -o cat -g 'WlSessionLock|session lock|sessionLock|lock.qml' 2>/dev/null | tail -5 | cut -c1-110
@@ -1169,6 +1194,134 @@ install_flow() { # the guided install: questions, one password, then straight th
     if [ "$DRY" = 1 ]; then say "dry run done -- nothing was changed"; else say "done. reboot and pick Hyprland in sddm"; fi
 }
 
+keyring_pam_entry() { # $1 pam file, $2 stack (auth|session|password): is our module in that stack?
+    # the leading hyphen is PAM's "do not log if this module is missing"
+    # prefix, not a comment: stock Arch sddm ships -auth/-session/-password
+    # pam_gnome_keyring lines, and missing them here would append duplicates
+    # to an already-configured stack. Leading whitespace is likewise valid
+    # PAM and recognised. A genuinely commented line (#auth ...) still
+    # does not count.
+    grep -Eq "^[[:space:]]*-?$2[[:space:]]+[^#]*pam_gnome_keyring\.so" "$1" 2>/dev/null
+}
+
+keyring_pam_wire() { # $1 pam file, $2.. stacks to wire: append only the missing
+    # pam_gnome_keyring entries, each checked independently -- a file with
+    # only the auth line gains only the session line, an existing entry is
+    # never duplicated or rewritten, and every other line (the distro's or
+    # an admin's) stays exactly as it was, in its order. Appending puts our
+    # lines after the includes that carry pam_unix (auth: the password must
+    # already be captured) and pam_systemd (session), which is the order
+    # the module needs. optional throughout: a keyring failure, a missing
+    # module, or a password mismatch can never block login or passwd.
+    local pam=$1; shift
+    local module=${KEYRING_PAM_MODULE:-/usr/lib/security/pam_gnome_keyring.so}
+    if [ ! -f "$pam" ]; then
+        # never invent a PAM file: a partial stack of our making could
+        # break authentication for that service. Say what is missing and
+        # what it costs instead.
+        note "$pam does not exist -- keyring auto-unlock not configured for it, the keyring will ask at the first app"
+        return 0
+    fi
+    local stack missing=""
+    for stack in "$@"; do
+        keyring_pam_entry "$pam" "$stack" || missing="$missing $stack"
+    done
+    [ -n "$missing" ] || return 0 # already wired, ours or the distro's
+    if [ ! -e "$module" ]; then
+        note "pam_gnome_keyring.so missing -- $pam left alone, keyring will still ask at first app"
+        return 0
+    fi
+    if [ "$DRY" = 1 ]; then
+        note "would add pam_gnome_keyring to $pam ($missing )"
+        return 0
+    fi
+    # the first backup is the original, forever: a later partial migration
+    # (auth wired in one run, session in the next) must not replace it with
+    # an already-modified file, or rollback stops being rollback
+    if [ ! -e "$BACKUP/etc/pam.d/$(basename "$pam")" ]; then
+        mkdir -p "$BACKUP/etc/pam.d"
+        sudo cp "$pam" "$BACKUP/etc/pam.d/$(basename "$pam")"
+        sudo chown "$USER" "$BACKUP/etc/pam.d/$(basename "$pam")"
+    fi
+    {
+        printf '\n# galaga: GNOME keyring unlocks with the login password (see install.sh keyring_pam).\n'
+        printf '# optional: a keyring failure can never block login. Rollback: restore %s\n' "$BACKUP/etc/pam.d/$(basename "$pam")"
+        for stack in $missing; do
+            case "$stack" in
+                session)  printf 'session optional pam_gnome_keyring.so auto_start\n' ;;
+                # use_authtok: take the new password pam_unix already
+                # obtained and never prompt for one (the module's man page:
+                # without it, a missing new token makes it prompt -- a
+                # second, unexpected password prompt inside passwd; stock
+                # Arch sddm carries the same option on its password line)
+                password) printf 'password optional pam_gnome_keyring.so use_authtok\n' ;;
+                *)        printf '%s optional pam_gnome_keyring.so\n' "$stack" ;;
+            esac
+        done
+    } | sudo tee -a "$pam" >/dev/null
+    echo "  $pam: keyring pam ($missing ) -- old file -> $BACKUP/etc/pam.d/$(basename "$pam")"
+}
+
+keyring_pam() { # unlock the GNOME keyring at login, not at the first app.
+    # execs.lua starts gnome-keyring-daemon in the session, but starting is
+    # not unlocking: without pam_gnome_keyring in the login manager's PAM
+    # stack the login keyring stays locked until the first app needing a
+    # secret (browsers, Electron apps) prompts mid-session, every boot.
+    # Which login managers Galaga actually puts a user on: sddm (the
+    # default -- services() enables it when no DM is, and the guided flow
+    # ends "pick Hyprland in sddm") and greetd (the opt-in Galaga greeter).
+    # SDDM's upstream PAM usually carries the module already; the per-entry
+    # check makes wiring it a no-op then, and a fix when it does not.
+    # "keep" can mean any other DM: its PAM is the admin's, not ours, so it
+    # is noted and left alone. /etc/pam.d/passwd gets the password entry so
+    # a normal password change re-encrypts the login keyring instead of
+    # leaving it permanently out of sync. Note the module unlocks the
+    # *login* keyring only: a separate "Default keyring" collection still
+    # needs its one-time "unlock automatically" tick in Seahorse (or login
+    # made the default collection) -- user keyring data is never touched
+    # here. The keyring password must match the login password; a mismatch
+    # keeps the old prompt and nothing here changes either password.
+    local dm="" dmlink=${GALAGA_DM_LINK:-/etc/systemd/system/display-manager.service}
+    local pamdir=${GALAGA_PAM_DIR:-/etc/pam.d}
+    if [ -L "$dmlink" ]; then
+        dm="$(basename "$(readlink -f "$dmlink")" .service)"
+    fi
+    case "$dm" in
+        sddm|greetd) keyring_pam_wire "$pamdir/$dm" auth session
+            # SDDM autologin is not something Galaga configures, and it
+            # cannot unlock the keyring: automatic login provides no
+            # password token, so pam_gnome_keyring (stock sddm-autologin
+            # already lists it) does nothing and the first secret prompts.
+            # That is inherent, not a wiring gap -- say so instead of
+            # letting it look like this step failed. The only prompt-free
+            # autologin keyring is a blank-password one, which Galaga will
+            # not create.
+            if [ "$dm" = sddm ] && grep -qsE '^[[:space:]]*User[[:space:]]*=[[:space:]]*[^[:space:]]' /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null; then
+                note "sddm autologin is on: no login password is typed, so the keyring cannot auto-unlock and will ask at the first app -- inherent to autologin, not a wiring failure"
+            fi ;;
+        "")          ;; # no DM yet: services() enables sddm, then this runs again there
+        *)           note "$dm is not a login manager Galaga configures -- its PAM is left alone; if the keyring prompts after login, $dm needs pam_gnome_keyring in $pamdir/$dm" ;;
+    esac
+    keyring_pam_wire "$pamdir/passwd" password
+}
+
+keyring_pam_missing() { # would keyring_pam change anything? (update_rest's sudo gate)
+    local dm="" dmlink=${GALAGA_DM_LINK:-/etc/systemd/system/display-manager.service}
+    local pamdir=${GALAGA_PAM_DIR:-/etc/pam.d}
+    if [ -L "$dmlink" ]; then
+        dm="$(basename "$(readlink -f "$dmlink")" .service)"
+    fi
+    case "$dm" in
+        sddm|greetd)
+            # a missing DM pam file wires nothing there, but the passwd
+            # entry below is independent and must still be checked
+            if [ -f "$pamdir/$dm" ]; then
+                keyring_pam_entry "$pamdir/$dm" auth && keyring_pam_entry "$pamdir/$dm" session || return 0
+            fi ;;
+    esac
+    [ -f "$pamdir/passwd" ] && ! keyring_pam_entry "$pamdir/passwd" password
+}
+
 greeter() { # boot login: greetd + the lock's face as the greeter (./install.sh --greeter).
     # Replaces the current display manager -- deliberately NOT part of the default run.
     # Order is the safety story: packages, files and config all land first; the DM swap is
@@ -1260,6 +1413,12 @@ greeter() { # boot login: greetd + the lock's face as the greeter (./install.sh 
     # losing it brings the greeter's console text back (qb_greeter_rewrap)
     [ -n "$toml_old" ] && qb_greeter_rewrap /etc/greetd/config.toml "$toml_old"
     sudo chmod 755 /etc/greetd/galaga-greeter
+
+    # keyring auto-unlock at login: greetd's PAM stack explicitly (the DM
+    # swap below has not happened yet, so active-DM detection would still
+    # see the old login manager), plus the passwd password-sync entry
+    keyring_pam_wire /etc/pam.d/greetd auth session
+    keyring_pam_wire /etc/pam.d/passwd password
 
     # the swap -- only now, with greetd installed and configured. Which DM is on today:
     local old=""

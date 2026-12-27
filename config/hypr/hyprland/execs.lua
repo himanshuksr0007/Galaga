@@ -54,6 +54,16 @@ hl.on("hyprland.start", function()
     -- read or parse failure starts it, so the session always has an
     -- agent. The shell agent falls back the same way if it cannot
     -- register (polkit/PolkitGate.qml)
+    -- Keyring daemon lifecycle: pam_gnome_keyring (install.sh keyring_pam,
+    -- wired into the active login manager's PAM) starts the daemon during
+    -- the PAM session and unlocks the login keyring with the login
+    -- password; a systemd user service and D-Bus Secret Service activation
+    -- can also start it. The daemon is a singleton on its control socket,
+    -- so this --start attaches to the running one and completes its
+    -- initialisation -- it never creates a second daemon. Kept for logins
+    -- without the PAM step, where nothing else starts it and apps would
+    -- prompt per secret; there it starts locked, which is the prompt the
+    -- PAM wiring exists to remove.
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
     local galaga_polkit = false
     do
