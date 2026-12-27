@@ -16,8 +16,11 @@
 -- reload notification and in this file's log line -- never as a wall of
 -- unknown-key errors for what is only a load-order problem.
 -- The .so is the one hyprpm built (install.sh: hyprpm add hyprland-plugins,
--- enable hyprbars); hyprpm keeps it under ~/.local/share/hyprpm/<repo>/hyprbars/.
--- The known repo path is tried first, then any other repo dir there.
+-- enable hyprbars); current hyprpm keeps it at
+-- /var/cache/hyprpm/<user>/<repo>/hyprbars.so. The old
+-- ~/.local/share/hyprpm/<repo>/hyprbars/ layout is only a fallback: a stale
+-- leftover there was load-attempted every login and painted version-mismatch
+-- errors while hyprpm reload loaded the fresh copy (2026-12-28).
 --
 -- Apps that draw their own headerbar buttons (GTK apps, VS Code, ...) are excluded
 -- in rules.lua (hyprbars:no_bar) and themed by term/gtk-3.0 + term/gtk-4.0 instead.
@@ -39,7 +42,8 @@
 -- edge from the dark glyph on it and the bar being a warm step darker than the disc.
 local function hyprbars_so()
     local home = os.getenv("HOME")
-    local known = home .. "/.local/share/hyprpm/hyprland-plugins/hyprbars/hyprbars.so"
+    local user = os.getenv("USER") or ""
+    local known = "/var/cache/hyprpm/" .. user .. "/hyprland-plugins/hyprbars.so"
     local f = io.open(known)
     if f then
         f:close()
@@ -47,7 +51,7 @@ local function hyprbars_so()
     end
     -- pcall'd: this fallback must never be able to break the rest of the file
     local ok, line = pcall(function()
-        local ls = io.popen("ls " .. home .. "/.local/share/hyprpm/*/hyprbars/hyprbars.so 2>/dev/null")
+        local ls = io.popen("ls /var/cache/hyprpm/" .. user .. "/*/hyprbars.so " .. home .. "/.local/share/hyprpm/*/hyprbars/hyprbars.so 2>/dev/null")
         if not ls then return nil end
         local l = ls:read("*l")
         ls:close()
@@ -70,8 +74,34 @@ local function is_plugin_loaded(name)
     return false
 end
 
+
+-- Never attempt a load Hyprland will paint red. A .so built against other
+-- headers (version mismatch) or linking a library whose soname moved
+-- fails inside the compositor with on-screen errors -- at every login,
+-- until somebody rebuilds it (2026-12-22, then every boot after). So the
+-- load is gated: plugin-guard stamps the Hyprland version it last
+-- verified both plugins loaded under, and only a .so stamped for THIS
+-- version with every linked library present is loaded here. Anything
+-- else is skipped silently; the guard repairs, stamps, and reloads the
+-- config, and the load lands then, error-free.
+local function so_loadable(so)
+    local ok, loadable = pcall(function()
+        local stamp = io.open(os.getenv("HOME") .. "/.local/share/hyprpm/.galaga-built-for")
+        if not stamp then return false end
+        local built_for = stamp:read("*l")
+        stamp:close()
+        if built_for ~= hl.version() then return false end
+        local ldd = io.popen("ldd " .. so .. " 2>/dev/null")
+        if not ldd then return true end
+        local out = ldd:read("*a") or ""
+        ldd:close()
+        return not out:find("not found", 1, true)
+    end)
+    return ok and loadable
+end
+
 local so = hyprbars_so()
-if so then pcall(hl.plugin.load, so) end -- already loaded (a re-parse) or stale: either way, not fatal here
+if so and so_loadable(so) then pcall(hl.plugin.load, so) end -- already loaded (a re-parse): not fatal here
 
 local loaded = is_plugin_loaded("hyprbars")
 _G.GALAGA_HYPRBARS = loaded -- rules.lua gates its hyprbars:no_bar props on this, the same check

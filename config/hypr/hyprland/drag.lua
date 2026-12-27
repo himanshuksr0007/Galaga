@@ -15,8 +15,11 @@
 --
 -- Loading mirrors titlebars.lua: the .so hyprpm built is loaded HERE,
 -- during config evaluation, and verified with hl.get_loaded_plugins (the
--- wiki's pattern). The known repo path is tried first, then any other repo
--- dir under ~/.local/share/hyprpm. There is nothing to configure and no
+-- wiki's pattern). hyprpm's current output path
+-- (/var/cache/hyprpm/<user>/<repo>/hyprdrag.so) is tried first; the old
+-- ~/.local/share/hyprpm layout is only a fallback -- a stale leftover there
+-- painted version-mismatch errors every login (2026-12-28). There is
+-- nothing to configure and no
 -- permission to grant -- titlebars.lua's hyprpm grant already covers
 -- execs.lua's reload fallback. When the plugin is not in (stale after a
 -- Hyprland upgrade, or never built), this file only prints its log line:
@@ -24,7 +27,8 @@
 -- shell is on its sampling fallback -- degraded, never broken.
 local function hyprdrag_so()
     local home = os.getenv("HOME")
-    local known = home .. "/.local/share/hyprpm/hyprdrag/hyprdrag.so"
+    local user = os.getenv("USER") or ""
+    local known = "/var/cache/hyprpm/" .. user .. "/hyprdrag/hyprdrag.so"
     local f = io.open(known)
     if f then
         f:close()
@@ -32,7 +36,7 @@ local function hyprdrag_so()
     end
     -- pcall'd: this fallback must never be able to break the rest of the file
     local ok, line = pcall(function()
-        local ls = io.popen("ls " .. home .. "/.local/share/hyprpm/*/hyprdrag/hyprdrag.so 2>/dev/null")
+        local ls = io.popen("ls /var/cache/hyprpm/" .. user .. "/*/hyprdrag.so " .. home .. "/.local/share/hyprpm/*/hyprdrag/hyprdrag.so 2>/dev/null")
         if not ls then return nil end
         local l = ls:read("*l")
         ls:close()
@@ -49,8 +53,34 @@ local function is_plugin_loaded(name)
     return false
 end
 
+
+-- Never attempt a load Hyprland will paint red. A .so built against other
+-- headers (version mismatch) or linking a library whose soname moved
+-- fails inside the compositor with on-screen errors -- at every login,
+-- until somebody rebuilds it (2026-12-22, then every boot after). So the
+-- load is gated: plugin-guard stamps the Hyprland version it last
+-- verified both plugins loaded under, and only a .so stamped for THIS
+-- version with every linked library present is loaded here. Anything
+-- else is skipped silently; the guard repairs, stamps, and reloads the
+-- config, and the load lands then, error-free.
+local function so_loadable(so)
+    local ok, loadable = pcall(function()
+        local stamp = io.open(os.getenv("HOME") .. "/.local/share/hyprpm/.galaga-built-for")
+        if not stamp then return false end
+        local built_for = stamp:read("*l")
+        stamp:close()
+        if built_for ~= hl.version() then return false end
+        local ldd = io.popen("ldd " .. so .. " 2>/dev/null")
+        if not ldd then return true end
+        local out = ldd:read("*a") or ""
+        ldd:close()
+        return not out:find("not found", 1, true)
+    end)
+    return ok and loadable
+end
+
 local so = hyprdrag_so()
-if so then pcall(hl.plugin.load, so) end -- already loaded (a re-parse) or stale: either way, not fatal here
+if so and so_loadable(so) then pcall(hl.plugin.load, so) end -- already loaded (a re-parse): not fatal here
 
 if not is_plugin_loaded("hyprdrag") then
     print("galaga: hyprdrag is not loaded at config time -- its drag events wait for the hyprpm reload pass")

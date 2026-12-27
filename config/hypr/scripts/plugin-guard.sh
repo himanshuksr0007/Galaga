@@ -23,6 +23,40 @@ REPOS=("hyprland-plugins https://github.com/hyprwm/hyprland-plugins"
        "hyprdrag https://github.com/himanshuksr0007/hyprdrag")
 PLUGINS=(hyprbars hyprdrag)
 
+# The stamp titlebars.lua/drag.lua gate their in-config load on: the
+# Hyprland version both plugins were last verified loaded under. Written
+# only after `loaded` passes, so a stale .so is never load-attempted at
+# login -- a failed attempt is what Hyprland paints red on screen, every
+# boot, until the rebuild (2026-12-22 and after).
+STAMP="$HOME/.local/share/hyprpm/.galaga-built-for"
+hyprland_version() { hyprctl version 2>/dev/null | sed -n 's/^Hyprland \([0-9][0-9.]*\).*/\1/p' | head -1; }
+write_stamp() {
+    local v
+    v=$(hyprland_version)
+    [ -n "$v" ] && mkdir -p "$(dirname "$STAMP")" && printf '%s\n' "$v" >"$STAMP"
+}
+stamp_matches() { # no stamp yet is a probe, not a mismatch
+    [ -f "$STAMP" ] || return 0
+    [ "$(cat "$STAMP" 2>/dev/null)" = "$(hyprland_version)" ]
+}
+plugin_sos() { # the .so files hyprpm actually loads: current hyprpm keeps
+    # them in /var/cache/hyprpm/<user>/<repo>/<plugin>.so; the old
+    # ~/.local/share layout is checked too, but a stale leftover there must
+    # not be the only copy examined (2026-12-28)
+    local p=$1
+    ls /var/cache/hyprpm/"$USER"/*/"$p".so "$HOME"/.local/share/hyprpm/*/"$p"/"$p".so 2>/dev/null
+}
+libs_resolve() { # every plugin .so links only libraries that exist
+    local p so
+    for p in "${PLUGINS[@]}"; do
+        for so in $(plugin_sos "$p"); do
+            [ -f "$so" ] || continue
+            ldd "$so" 2>/dev/null | grep -q "not found" && return 1
+        done
+    done
+    return 0
+}
+
 loaded() { # both plugins in the compositor, by name
     local list p
     list=$(hyprctl plugin list 2>/dev/null) || return 1
@@ -52,7 +86,7 @@ problems() {
         if printf '%s\n' "$list" | grep -A1 "Plugin $p" | grep -q "enabled: false"; then
             echo "$p is disabled in hyprpm"
         fi
-        for so in "$HOME"/.local/share/hyprpm/*/"$p"/"$p".so; do
+        for so in $(plugin_sos "$p"); do
             [ -f "$so" ] || continue
             ldd "$so" 2>/dev/null | grep -q "not found" \
                 && echo "$p.so links a library that no longer exists"
@@ -93,6 +127,7 @@ repair() {
     hyprctl reload >/dev/null 2>&1
     echo
     if loaded; then
+        write_stamp
         echo "Plugins updated and loaded. Title bars are back."
         return 0
     fi
@@ -123,10 +158,13 @@ fi
 # the recovery execs.lua always did, first: the in-config load can refuse at
 # evaluation time while a plain hyprpm reload lands the plugins fine. Only
 # what survives this pass is actually broken
-if ! loaded; then
+if ! loaded && libs_resolve && stamp_matches; then
+    # only a load that can succeed: a stale .so fails inside the
+    # compositor with the red on-screen errors this guard exists to stop
     hyprpm reload -n >/dev/null 2>&1
     sleep 1
     if loaded; then
+        write_stamp
         # plugins in; re-run the config so title-bar keys, buttons and
         # no_bar rules land, exactly as the old inline pass did
         hyprctl reload >/dev/null 2>&1
@@ -136,7 +174,12 @@ if ! loaded; then
     fi
 fi
 
-[ -z "$(problems)" ] && exit 0
+if [ -z "$(problems)" ]; then
+    # healthy: keep the stamp current so the in-config load stays gated
+    # on a version that was actually verified
+    loaded && write_stamp
+    exit 0
+fi
 
 # broken: ask once this session, in a terminal, without blocking the login
 [ "$1" = "--startup" ] && : >"$stamp"
