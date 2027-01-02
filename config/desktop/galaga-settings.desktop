@@ -2,7 +2,8 @@
 Type=Application
 Name=Galaga Settings
 Comment=galaga system settings
-Exec=rice settings
+# full path: the session PATH has no ~/.local/bin, so a bare rice never runs from a launcher
+Exec=sh -c "$HOME/.config/quickshell/rice/rice settings"
 Icon=preferences-system
 Terminal=false
 Categories=Settings;System;

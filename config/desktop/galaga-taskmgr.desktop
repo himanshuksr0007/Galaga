@@ -2,7 +2,8 @@
 Type=Application
 Name=Task Manager
 Comment=galaga task manager
-Exec=rice taskmgr
+# full path: the session PATH has no ~/.local/bin, so a bare rice never runs from a launcher
+Exec=sh -c "$HOME/.config/quickshell/rice/rice taskmgr"
 Icon=utilities-system-monitor
 Terminal=false
 Categories=System;Monitor;
