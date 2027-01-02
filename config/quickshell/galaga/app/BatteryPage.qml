@@ -455,7 +455,7 @@ Item {
             wait.restart();
         }
         onValueChanged: if (!ma.pressed && !wait.running) v = value
-        function flush() { if (wait.running && !ma.pressed && v !== value) { wait.stop(); moved(v, ed); } }
+        function flush() { if (!ma.pressed && v !== value) { wait.stop(); moved(v, ed); } }
         Timer { id: wait; interval: 400; onTriggered: if (!ma.pressed && mk.v !== mk.value) mk.moved(mk.v, mk.ed) }
 
         x: (v || 62) * 12
@@ -487,7 +487,7 @@ Item {
             onPositionChanged: e => mk.put(mapToItem(idleLine, e.x, 0).x / 12)
             onReleased: {
                 wait.stop();
-                if (mk.v !== mk.value) mk.moved(mk.v);
+                if (mk.v !== mk.value) mk.moved(mk.v, mk.ed);
             }
         }
     }
